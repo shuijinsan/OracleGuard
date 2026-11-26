@@ -1,0 +1,5 @@
+# Third-party material
+
+The humanize snapshot supplies extracted functions and test parameters. The bundled MIT notice names Jason Moiron and Contributors. It was compared byte for byte with the license fetched from the pinned upstream revision. Preserve the notice with derived material. The project-specific adaptation includes an i18n shim and standalone functions. [Bundled notice](../fixtures/upstream_humanize/LICENCE) · [Pinned upstream license](https://raw.githubusercontent.com/python-humanize/humanize/a95004512dde4e8f0269946bb4af754382347441/LICENCE)
+
+Python dependencies are installed separately. No interpreter, virtual environment, wheel, model account, credential, or provider SDK is vendored. The rights holder authorized MIT distribution of the original OracleGuard and ShippingCalc material under the attribution shuijinsan. The separate upstream copyright notice remains applicable. Model outputs have provenance in the private research archive. Permission to redistribute private development conversations has not been assumed.

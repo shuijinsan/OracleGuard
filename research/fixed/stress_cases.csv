@@ -1,0 +1,2 @@
+case_id,function,label,label_source,baseline_pass,baseline_t0_status,baseline_t1_status,coverage_line0,coverage_line1,coverage_branch0,coverage_branch1,MS0,MS1,retention,lost_count,gained_count,lost_ids,gained_ids,decision,A,B,C,D,E,expected_alert,unknown_count
+S01,natural_list,artificial_stress,hand_crafted (source-code killing-set design),True,SURVIVED,SURVIVED,100.0,91.66666666666667,100.0,83.33333333333333,0.6363636363636364,0.9090909090909091,0.8571428571428571,1,4,M012,M006;M007;M008;M009,REGRESSION,ALERT,ALERT,PASS,ALERT,ALERT,,0

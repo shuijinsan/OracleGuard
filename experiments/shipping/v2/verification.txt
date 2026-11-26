@@ -1,0 +1,29 @@
+Before maintenance: python -m pytest -q -p no:cacheprovider
+48 passed in 0.08s
+Before maintenance: rejected input check
+InvalidOperation flag after rejected input: True
+
+After maintenance
+Python 3.13.14
+pytest 8.3.4
+Coverage.py, version 7.6.10 with C extension
+Full documentation is at https://coverage.readthedocs.io/en/7.6.10
+python -m coverage run --branch --source=shipping -m pytest -q -p no:cacheprovider
+..............................................                           [100%]
+46 passed in 0.56s
+python -m coverage report -m
+Name          Stmts   Miss Branch BrPart  Cover   Missing
+---------------------------------------------------------
+shipping.py      55      0     26      0   100%
+---------------------------------------------------------
+TOTAL            55      0     26      0   100%
+
+python main.py
+stdin (one item per line): NaN | 99 | 5.1 | bad | remote | y | y | y | 199 | 1 | local | n | y | n
+ShippingCalc 智能运费计算器｜任意提示处输入 q 退出。
+订单金额（元）：输入有误：订单金额必须是有限数值。 请重新输入此项。
+订单金额（元）：包裹重量（kg）：区域（local 同城 / domestic 普通国内 / remote 偏远）：输入有误：配送区域必须是 local、domestic 或 remote。 请重新输入此项。
+区域（local 同城 / domestic 普通国内 / remote 偏远）：是否为会员（y/n 或 是/否）：是否加急（y/n 或 是/否）：最终运费：35.20 元
+继续计算（y/n 或 是/否）：订单金额（元）：包裹重量（kg）：区域（local 同城 / domestic 普通国内 / remote 偏远）：是否为会员（y/n 或 是/否）：是否加急（y/n 或 是/否）：最终运费：8.00 元
+继续计算（y/n 或 是/否）：已退出。
+CLI exit code = 0

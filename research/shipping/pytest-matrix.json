@@ -1,0 +1,450 @@
+[
+  {
+    "id": "M01",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 11,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_base_fees[local-6.00]",
+        "test_weight_bands[0.0001-6.00]",
+        "test_weight_bands[1-6.00]",
+        "test_weight_bands[1.01-11.00]",
+        "test_weight_bands[3-11.00]",
+        "test_weight_bands[3.001-18.00]",
+        "test_weight_bands[5-18.00]",
+        "test_weight_bands[5.00000000000000000000000000001-22.00]",
+        "test_weight_bands[6-22.00]",
+        "test_weight_bands[weight8-26.00]",
+        "test_weight_bands[10-38.00]"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 11,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_base_fee_and_return_contract[local-6.00]",
+        "test_local_weight_bands[0.0001-6.00]",
+        "test_local_weight_bands[1-6.00]",
+        "test_local_weight_bands[1.01-11.00]",
+        "test_local_weight_bands[3-11.00]",
+        "test_local_weight_bands[3.001-18.00]",
+        "test_local_weight_bands[5-18.00]",
+        "test_local_weight_bands[5.00000000000000000000000000001-22.00]",
+        "test_local_weight_bands[6-22.00]",
+        "test_local_weight_bands[weight8-26.00]",
+        "test_local_weight_bands[10-38.00]"
+      ]
+    }
+  },
+  {
+    "id": "M02",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 3,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_base_fees[domestic-10.00]",
+        "test_discounts_and_express[198.99-domestic-False-False-15.00]",
+        "test_discounts_and_express[98.99-domestic-True-True-20.00]"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 4,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_base_fee_and_return_contract[domestic-10.00]",
+        "test_domestic_free_shipping_threshold[False-198.99999999999999999999999999999-15.00]",
+        "test_domestic_free_shipping_threshold[True-98.99999999999999999999999999999-12.00]",
+        "test_discount_and_express_combinations[domestic-98-True-True-20.00]"
+      ]
+    }
+  },
+  {
+    "id": "M03",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 5,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_base_fees[remote-18.00]",
+        "test_discounts_and_express[250-remote-False-True-31.00]",
+        "test_discounts_and_express[250-remote-True-False-18.40]",
+        "test_discounts_and_express[250-remote-True-True-26.40]",
+        "test_callers_decimal_precision_does_not_change_quote"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 5,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_base_fee_and_return_contract[remote-18.00]",
+        "test_discount_and_express_combinations[remote-250-False-True-31.00]",
+        "test_discount_and_express_combinations[remote-250-True-False-18.40]",
+        "test_discount_and_express_combinations[remote-250-True-True-26.40]",
+        "test_exact_large_quote_under_low_caller_precision"
+      ]
+    }
+  },
+  {
+    "id": "M04",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 4,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_base_fees[local-6.00]",
+        "test_base_fees[domestic-10.00]",
+        "test_base_fees[remote-18.00]",
+        "test_weight_bands[1-6.00]"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 4,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_base_fee_and_return_contract[local-6.00]",
+        "test_base_fee_and_return_contract[domestic-10.00]",
+        "test_base_fee_and_return_contract[remote-18.00]",
+        "test_local_weight_bands[1-6.00]"
+      ]
+    }
+  },
+  {
+    "id": "M05",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_weight_bands[3-11.00]"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_local_weight_bands[3-11.00]"
+      ]
+    }
+  },
+  {
+    "id": "M06",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_weight_bands[5-18.00]"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_local_weight_bands[5-18.00]"
+      ]
+    }
+  },
+  {
+    "id": "M07",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 3,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_weight_bands[5.00000000000000000000000000001-22.00]",
+        "test_weight_bands[weight8-26.00]",
+        "test_callers_decimal_precision_does_not_change_quote"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_local_weight_bands[5.00000000000000000000000000001-22.00]",
+        "test_local_weight_bands[weight8-26.00]"
+      ]
+    }
+  },
+  {
+    "id": "M08",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_discounts_and_express[99-local-True-False-0.00]",
+        "test_discounts_and_express[99-domestic-True-True-8.00]"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_domestic_free_shipping_threshold[True-99-0.00]",
+        "test_discount_and_express_combinations[local-99-True-True-8.00]"
+      ]
+    }
+  },
+  {
+    "id": "M09",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_discounts_and_express[199-domestic-False-False-0.00]"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_domestic_free_shipping_threshold[False-199-0.00]"
+      ]
+    }
+  },
+  {
+    "id": "M10",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 3,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_discounts_and_express[250-remote-False-True-31.00]",
+        "test_discounts_and_express[250-remote-True-False-18.40]",
+        "test_discounts_and_express[250-remote-True-True-26.40]"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 3,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_discount_and_express_combinations[remote-250-False-True-31.00]",
+        "test_discount_and_express_combinations[remote-250-True-False-18.40]",
+        "test_discount_and_express_combinations[remote-250-True-True-26.40]"
+      ]
+    }
+  },
+  {
+    "id": "M11",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 4,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_discounts_and_express[98.99-domestic-True-True-20.00]",
+        "test_discounts_and_express[250-remote-True-False-18.40]",
+        "test_discounts_and_express[250-remote-True-True-26.40]",
+        "test_callers_decimal_precision_does_not_change_quote"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 5,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_domestic_free_shipping_threshold[True-98.99999999999999999999999999999-12.00]",
+        "test_discount_and_express_combinations[domestic-98-True-True-20.00]",
+        "test_discount_and_express_combinations[remote-250-True-False-18.40]",
+        "test_discount_and_express_combinations[remote-250-True-True-26.40]",
+        "test_exact_large_quote_under_low_caller_precision"
+      ]
+    }
+  },
+  {
+    "id": "M12",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 4,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_discounts_and_express[98.99-domestic-True-True-20.00]",
+        "test_discounts_and_express[99-domestic-True-True-8.00]",
+        "test_discounts_and_express[250-remote-True-True-26.40]",
+        "test_callers_decimal_precision_does_not_change_quote"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 4,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_discount_and_express_combinations[local-99-True-True-8.00]",
+        "test_discount_and_express_combinations[domestic-98-True-True-20.00]",
+        "test_discount_and_express_combinations[remote-250-True-True-26.40]",
+        "test_exact_large_quote_under_low_caller_precision"
+      ]
+    }
+  },
+  {
+    "id": "M13",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_discounts_and_express[250-local-False-True-8.00]",
+        "test_discounts_and_express[99-domestic-True-True-8.00]"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_discount_and_express_combinations[local-250-False-True-8.00]",
+        "test_discount_and_express_combinations[local-99-True-True-8.00]"
+      ]
+    }
+  },
+  {
+    "id": "M14",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_invalid_numbers[None-order_amount-\\u8ba2\\u5355\\u91d1\\u989d]"
+      ]
+    },
+    "t1": {
+      "exit": 0,
+      "tests": 42,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed": []
+    }
+  },
+  {
+    "id": "M15",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_invalid_numbers[-order_amount-\\u8ba2\\u5355\\u91d1\\u989d]"
+      ]
+    },
+    "t1": {
+      "exit": 0,
+      "tests": 42,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed": []
+    }
+  },
+  {
+    "id": "M16",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_invalid_numbers[None-weight-\\u5305\\u88f9\\u91cd\\u91cf]"
+      ]
+    },
+    "t1": {
+      "exit": 1,
+      "tests": 42,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_invalid_field_even_when_order_would_ship_free[weight-None-\\u5305\\u88f9\\u91cd\\u91cf\\u5fc5\\u987b\\u662f\\u6709\\u9650\\u6570\\u503c]"
+      ]
+    }
+  },
+  {
+    "id": "M17",
+    "t0": {
+      "exit": 1,
+      "tests": 48,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "failed": [
+        "test_invalid_numbers[-weight-\\u5305\\u88f9\\u91cd\\u91cf]"
+      ]
+    },
+    "t1": {
+      "exit": 0,
+      "tests": 42,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "failed": []
+    }
+  }
+]

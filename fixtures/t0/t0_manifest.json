@@ -1,0 +1,10 @@
+{
+  "source_repo": "python-humanize/humanize",
+  "commit": "a95004512dde4e8f0269946bb4af754382347441",
+  "note": "expected values copied from upstream tests verbatim; nonfinite cases from upstream parametrize",
+  "t0_files": [
+    "test_ordinal_t0.py",
+    "test_intcomma_t0.py",
+    "test_natural_list_t0.py"
+  ]
+}

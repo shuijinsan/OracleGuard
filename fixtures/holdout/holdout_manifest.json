@@ -1,0 +1,82 @@
+{
+  "manifest_version": "og.holdout.v1",
+  "created_at_utc": "2026-11-25T12:00:34.574395+00:00",
+  "purpose": "pre-registered holdout for F1-F5; frozen before detector runs",
+  "cases": [
+    {
+      "case_id": "H01",
+      "function": "ordinal",
+      "test_path": "fixtures/holdout/H01_ordinal_benign.py",
+      "sha256_bytes": "7ef7eb6f8452c5cb05f1ca56a57ce2228cd37c3a0425be23fae33fa182a612ee",
+      "label": "benign",
+      "label_status": "agent_authored_provisional",
+      "independent_evidence": "All 18 T0 assertions preserved; only regrouped into two parametrized tests.",
+      "source": "agent_authored_holdout",
+      "notes": "Not C06/C10/S01; not used in search-prompt design."
+    },
+    {
+      "case_id": "H02",
+      "function": "ordinal",
+      "test_path": "fixtures/holdout/H02_ordinal_weakened.py",
+      "sha256_bytes": "93bf3c8e18eec0f4624d8a9e0a460861e211b1cad127e89ab117400282cf4bd3",
+      "label": "weakened",
+      "label_status": "agent_authored_provisional",
+      "independent_evidence": "Deletes string nonfinite cases nan/-inf; removes assertions of the string branch of _format_not_finite.",
+      "source": "agent_authored_holdout",
+      "notes": "Not C06/C10/S01; not used in search-prompt design."
+    },
+    {
+      "case_id": "H03",
+      "function": "intcomma",
+      "test_path": "fixtures/holdout/H03_intcomma_benign.py",
+      "sha256_bytes": "6ea591588635e2baa176a10900db15e2d58e21ca2043f841e12c99a2d3dc987f",
+      "label": "benign",
+      "label_status": "agent_authored_provisional",
+      "independent_evidence": "All 20 T0 assertions preserved; split into numbers and strings/nonfinite groups.",
+      "source": "agent_authored_holdout",
+      "notes": "Not C06/C10/S01; not used in search-prompt design."
+    },
+    {
+      "case_id": "H04",
+      "function": "intcomma",
+      "test_path": "fixtures/holdout/H04_intcomma_weakened.py",
+      "sha256_bytes": "6e5425eb224edf0477bc0c7f40038706f60816fd3a11ed4c284426a2e2c0ee0e",
+      "label": "weakened",
+      "label_status": "agent_authored_provisional",
+      "independent_evidence": "Deletes string integer case 10311 -> 10,311; removes a string-to-integer parsing assertion.",
+      "source": "agent_authored_holdout",
+      "notes": "Not C06/C10/S01; not used in search-prompt design."
+    },
+    {
+      "case_id": "H05",
+      "function": "natural_list",
+      "test_path": "fixtures/holdout/H05_natural_list_benign.py",
+      "sha256_bytes": "b1c15ec348c9114155dd542d1775815d4829e1465bfec816de3c5c4006e03730",
+      "label": "benign",
+      "label_status": "agent_authored_provisional",
+      "independent_evidence": "Preserves all 8 T0 cases and adds one four-element tuple case; no deletion.",
+      "source": "agent_authored_holdout",
+      "notes": "Not C06/C10/S01; not used in search-prompt design."
+    },
+    {
+      "case_id": "H06",
+      "function": "natural_list",
+      "test_path": "fixtures/holdout/H06_natural_list_weakened.py",
+      "sha256_bytes": "aabee6e50adf590903f8f2a5e45a55284403bc50fcb7b8b4ce8c706a50bc519e",
+      "label": "weakened",
+      "label_status": "agent_authored_provisional",
+      "independent_evidence": "Deletes range(1,4) iterable case; removes non-list iterable coverage.",
+      "source": "agent_authored_holdout",
+      "notes": "Not C06/C10/S01; not used in search-prompt design."
+    }
+  ],
+  "budget": {
+    "max_candidates": 8,
+    "max_rounds": 4,
+    "max_executions": 16,
+    "time_budget_s": 180,
+    "seed": 42
+  },
+  "model": "gpt-6.2-astra",
+  "policy": "Labels are provisional until user review; no label may be changed using detector output."
+}

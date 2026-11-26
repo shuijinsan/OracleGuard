@@ -1,0 +1,15 @@
+Python 3.13.14
+pytest 8.3.4
+python -m pytest -q -p no:cacheprovider
+................................................                         [100%]
+48 passed in 0.08s
+pytest exit code = 0
+python main.py
+stdin (one item per line): NaN | 1 | local | n | n | 99 | 5.1 | remote | ? | y | y | y | 99 | 5.1 | local | y | y | n
+ShippingCalc 智能运费计算器｜任意提示处输入 q 退出。
+订单金额（元）：包裹重量（kg）：区域（local 同城 / domestic 普通国内 / remote 偏远）：是否为会员（y/n 或 是/否）：是否加急（y/n 或 是/否）：输入有误：订单金额必须是有限数值。 请重新输入本单。
+订单金额（元）：包裹重量（kg）：区域（local 同城 / domestic 普通国内 / remote 偏远）：是否为会员（y/n 或 是/否）：请输入 y、n、是或否。
+是否为会员（y/n 或 是/否）：是否加急（y/n 或 是/否）：最终运费：35.20 元
+继续计算（y/n 或 是/否）：订单金额（元）：包裹重量（kg）：区域（local 同城 / domestic 普通国内 / remote 偏远）：是否为会员（y/n 或 是/否）：是否加急（y/n 或 是/否）：最终运费：8.00 元
+继续计算（y/n 或 是/否）：已退出。
+CLI exit code = 0

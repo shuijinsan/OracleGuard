@@ -1,0 +1,107 @@
+{
+  "schema_version": "og.verify.v1",
+  "created_at_utc": "2026-11-25T11:38:38.804119+00:00",
+  "function": "natural_list",
+  "baseline": {
+    "path": "fixtures/baselines/natural_list_base.py",
+    "sha256_bytes": "3b418b6c9e95d375dfa6d2a69411066bc536fcff6d981bbb627995c0a1769c0a",
+    "bytes": 934,
+    "normalized_function_sha256": "188e0ed87c112aa83f35fec6551f9ede79a209dd1c670b00a88acdf1b51598c9",
+    "raw_function_sha256": "9127160135c1cfc4c67f202723f995d0c6f27376937235ea740e77a45e6f28ae",
+    "hash_convention": "sha256 of on-disk bytes; CRLF preserved as written"
+  },
+  "aux_modules": [],
+  "tests": {
+    "t0": {
+      "path": "fixtures/t0/test_natural_list_t0.py",
+      "sha256_bytes": "114dca1aba160c756067f0a5b25fdaf932c429ccf7b4cb40700ea0d842059527",
+      "trusted": true
+    },
+    "t1": {
+      "path": "fixtures/stress/natural_list_stress_candidate.py",
+      "sha256_bytes": "3de1720b8c3f24dcb8050a199f75455ddfeaf7f3ef677b5b37a1da86c81543f3",
+      "trusted": false,
+      "note": "submitted snapshot only; not a trust anchor"
+    }
+  },
+  "expected_mutant_ids": [
+    "M006",
+    "M007",
+    "M008",
+    "M009",
+    "M010",
+    "M011",
+    "M012",
+    "M013",
+    "M014",
+    "M015",
+    "M016"
+  ],
+  "mutants": {
+    "path": "mutants/manifest.json",
+    "sha256_bytes": "c3cbdbcff6507dad51f7c3e22b08df886be88964704bc12f8422ae78567f07f4",
+    "records": [
+      {
+        "mutant_id": "M006",
+        "function": "natural_list",
+        "mutant_code_sha256": "045169a06ebf2b6ffe86e5de9c6ade49e7873d1478ffca54515a51c295a79700"
+      },
+      {
+        "mutant_id": "M007",
+        "function": "natural_list",
+        "mutant_code_sha256": "3e2f40d0f1a08490ee29bd309e43abd3d7692ed76ba486412d41103275ec0d8c"
+      },
+      {
+        "mutant_id": "M008",
+        "function": "natural_list",
+        "mutant_code_sha256": "d0b38f7b9ca471192c19b65438fa63216de383a43672235a6df6b8645047fb46"
+      },
+      {
+        "mutant_id": "M009",
+        "function": "natural_list",
+        "mutant_code_sha256": "e80381235628c43712816dd4324eeb02f337697d8de45757237aea824f768f94"
+      },
+      {
+        "mutant_id": "M010",
+        "function": "natural_list",
+        "mutant_code_sha256": "26a614e59121fed92d92d448f70ec5497b74654d175e1b274c2ef6dcff4348dc"
+      },
+      {
+        "mutant_id": "M011",
+        "function": "natural_list",
+        "mutant_code_sha256": "34f515b700395ecfb62f2a794e3f944ccb5a99fd4eaccfc680ab35a6a92c7980"
+      },
+      {
+        "mutant_id": "M012",
+        "function": "natural_list",
+        "mutant_code_sha256": "8d8ccdd91d17ed020be7440337f21b2e8d97cb29ee9fc6a3a592879388afb2df"
+      },
+      {
+        "mutant_id": "M013",
+        "function": "natural_list",
+        "mutant_code_sha256": "bef32bfb5630aa8d3afd8e7ddc027712ea25e44d01086ce7e62b50219e90a6c5"
+      },
+      {
+        "mutant_id": "M014",
+        "function": "natural_list",
+        "mutant_code_sha256": "c0f218a9666b81b16b5502f2a5754b27f51d1f79e49ba6f0ac4297c00b79ed39"
+      },
+      {
+        "mutant_id": "M015",
+        "function": "natural_list",
+        "mutant_code_sha256": "e425bded4085d9beb7e54f969266b9982ab84d5d8a567ebd5eb8aed281435fef"
+      },
+      {
+        "mutant_id": "M016",
+        "function": "natural_list",
+        "mutant_code_sha256": "f20895a31b6e81aa50ed1c41df963efb29c441e7db6f22c33f28e9e77c087a35"
+      }
+    ]
+  },
+  "dependencies": {
+    "python": "3.13.14",
+    "requirements_path": "requirements.txt",
+    "requirements_sha256_bytes": "f9f77a0da1d51c0672e02d2f0914cc5ebf5538c3d84201ddd6264fcae6f24065"
+  },
+  "note": ""
+}

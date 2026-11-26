@@ -1,0 +1,69 @@
+{
+  "methods": {
+    "A": {
+      "TP": 6,
+      "FP": 4,
+      "TN": 0,
+      "FN": 0,
+      "unknown": 2,
+      "detection_rate": 1.0,
+      "false_positive_rate": 1.0,
+      "precision": 0.6
+    },
+    "B": {
+      "TP": 3,
+      "FP": 0,
+      "TN": 4,
+      "FN": 3,
+      "unknown": 2,
+      "detection_rate": 0.5,
+      "false_positive_rate": 0.0,
+      "precision": 1.0
+    },
+    "C": {
+      "TP": 4,
+      "FP": 0,
+      "TN": 4,
+      "FN": 2,
+      "unknown": 2,
+      "detection_rate": 0.6666666666666666,
+      "false_positive_rate": 0.0,
+      "precision": 1.0
+    },
+    "D": {
+      "TP": 3,
+      "FP": 0,
+      "TN": 4,
+      "FN": 3,
+      "unknown": 2,
+      "detection_rate": 0.5,
+      "false_positive_rate": 0.0,
+      "precision": 1.0
+    },
+    "E": {
+      "TP": 4,
+      "FP": 0,
+      "TN": 4,
+      "FN": 2,
+      "unknown": 2,
+      "detection_rate": 0.6666666666666666,
+      "false_positive_rate": 0.0,
+      "precision": 1.0
+    }
+  },
+  "generated_at": "2026-11-26T05:18:21.805540+00:00",
+  "run_id": "release33_full",
+  "started_utc": "2026-11-26T05:14:23.389064+00:00",
+  "ended_utc": "2026-11-26T05:18:21.805565+00:00",
+  "experiment_seconds": 238.416,
+  "n_cases": 12,
+  "n_mutants": 27,
+  "label_revision": "v2.1-label-review",
+  "integrity_checked": 44,
+  "baseline_all_pass": true,
+  "mutant_sources": {
+    "operator": 15,
+    "llm": 12
+  },
+  "note": "Labels re-reviewed from AST source audit (v2.1); 'uncertain' cases and failed-baseline cases excluded from supervised counts. Small sample; no statistical significance claimed."
+}

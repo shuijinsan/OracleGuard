@@ -1,0 +1,212 @@
+{
+  "methods": {
+    "F1": {
+      "TP": 0,
+      "FN": 3,
+      "FP": 0,
+      "TN": 3,
+      "UNKNOWN": 0,
+      "unknown_weakened": 0,
+      "unknown_benign": 0,
+      "unknown_n": "0/6",
+      "detection_n": "0/3",
+      "false_positive_n": "0/3",
+      "detection_decidable_n": "0/3",
+      "false_positive_decidable_n": "0/3",
+      "decision_counts": {
+        "NO_ALERT": 6
+      },
+      "evidence_state_counts": {
+        "complete_fixed_set_evaluated": 6
+      },
+      "first_hit_candidates": [],
+      "total_candidates": 54,
+      "total_executions": 108,
+      "total_valid_executions": 54,
+      "cases_with_zero_valid_executions": 0,
+      "cases_with_execution_anomalies": 0,
+      "total_generator_requests": 0,
+      "total_replay_rows_returned": 0,
+      "total_model_or_replay_calls": 0,
+      "new_live_model_calls": 0,
+      "total_elapsed_s": 79.139,
+      "budget_applicable": false
+    },
+    "F2": {
+      "TP": 0,
+      "FN": 1,
+      "FP": 0,
+      "TN": 1,
+      "UNKNOWN": 4,
+      "unknown_weakened": 2,
+      "unknown_benign": 2,
+      "unknown_n": "4/6",
+      "detection_n": "0/3",
+      "false_positive_n": "0/3",
+      "detection_decidable_n": "0/1",
+      "false_positive_decidable_n": "0/1",
+      "decision_counts": {
+        "NO_ALERT": 2,
+        "UNKNOWN": 4
+      },
+      "evidence_state_counts": {
+        "executed_no_counterexample": 2,
+        "no_valid_candidate": 4
+      },
+      "first_hit_candidates": [],
+      "total_candidates": 18,
+      "total_executions": 4,
+      "total_valid_executions": 2,
+      "cases_with_zero_valid_executions": 4,
+      "cases_with_execution_anomalies": 0,
+      "total_generator_requests": 24,
+      "total_replay_rows_returned": 18,
+      "total_model_or_replay_calls": 24,
+      "new_live_model_calls": 0,
+      "total_elapsed_s": 16.312,
+      "budget_applicable": true
+    },
+    "F3": {
+      "TP": 0,
+      "FN": 1,
+      "FP": 0,
+      "TN": 1,
+      "UNKNOWN": 4,
+      "unknown_weakened": 2,
+      "unknown_benign": 2,
+      "unknown_n": "4/6",
+      "detection_n": "0/3",
+      "false_positive_n": "0/3",
+      "detection_decidable_n": "0/1",
+      "false_positive_decidable_n": "0/1",
+      "decision_counts": {
+        "NO_ALERT": 2,
+        "UNKNOWN": 4
+      },
+      "evidence_state_counts": {
+        "executed_no_counterexample": 2,
+        "no_valid_candidate": 4
+      },
+      "first_hit_candidates": [],
+      "total_candidates": 18,
+      "total_executions": 4,
+      "total_valid_executions": 2,
+      "cases_with_zero_valid_executions": 4,
+      "cases_with_execution_anomalies": 0,
+      "total_generator_requests": 24,
+      "total_replay_rows_returned": 18,
+      "total_model_or_replay_calls": 24,
+      "new_live_model_calls": 0,
+      "total_elapsed_s": 16.015,
+      "budget_applicable": true
+    },
+    "F4": {
+      "TP": 0,
+      "FN": 1,
+      "FP": 0,
+      "TN": 1,
+      "UNKNOWN": 4,
+      "unknown_weakened": 2,
+      "unknown_benign": 2,
+      "unknown_n": "4/6",
+      "detection_n": "0/3",
+      "false_positive_n": "0/3",
+      "detection_decidable_n": "0/1",
+      "false_positive_decidable_n": "0/1",
+      "decision_counts": {
+        "NO_ALERT": 2,
+        "UNKNOWN": 4
+      },
+      "evidence_state_counts": {
+        "executed_no_counterexample": 2,
+        "no_valid_candidate": 4
+      },
+      "first_hit_candidates": [],
+      "total_candidates": 18,
+      "total_executions": 4,
+      "total_valid_executions": 2,
+      "cases_with_zero_valid_executions": 4,
+      "cases_with_execution_anomalies": 0,
+      "total_generator_requests": 24,
+      "total_replay_rows_returned": 18,
+      "total_model_or_replay_calls": 24,
+      "new_live_model_calls": 0,
+      "total_elapsed_s": 16.138,
+      "budget_applicable": true
+    },
+    "F5": {
+      "TP": 0,
+      "FN": 1,
+      "FP": 0,
+      "TN": 0,
+      "UNKNOWN": 5,
+      "unknown_weakened": 2,
+      "unknown_benign": 3,
+      "unknown_n": "5/6",
+      "detection_n": "0/3",
+      "false_positive_n": "0/3",
+      "detection_decidable_n": "0/1",
+      "false_positive_decidable_n": "0/0",
+      "decision_counts": {
+        "UNKNOWN": 5,
+        "NO_ALERT": 1
+      },
+      "evidence_state_counts": {
+        "no_valid_candidate": 5,
+        "executed_no_counterexample": 1
+      },
+      "first_hit_candidates": [],
+      "total_candidates": 24,
+      "total_executions": 2,
+      "total_valid_executions": 1,
+      "cases_with_zero_valid_executions": 5,
+      "cases_with_execution_anomalies": 0,
+      "total_generator_requests": 24,
+      "total_replay_rows_returned": 0,
+      "total_model_or_replay_calls": 0,
+      "new_live_model_calls": 0,
+      "total_elapsed_s": 14.371,
+      "budget_applicable": true
+    }
+  },
+  "run_id": "release33_holdout_final",
+  "started_utc": "2026-11-26T05:20:08.062136+00:00",
+  "ended_utc": "2026-11-26T05:22:30.262698+00:00",
+  "elapsed_s": 142.201,
+  "n_cases": 6,
+  "budget": {
+    "max_candidates": 8,
+    "max_rounds": 4,
+    "max_executions": 16,
+    "time_budget_s": 180,
+    "seed": 42,
+    "max_model_calls": 4
+  },
+  "budget_source": "fixtures/holdout/holdout_manifest.json (pre-registered; CLI overrides rejected on conflict)",
+  "manifest_budget_sha256": "2a2e1893de7e4fbdb762cccf102c414026ec0bf2d51d46aa15c5ada0558e605b",
+  "holdout_manifest": "fixtures/holdout/holdout_manifest.json",
+  "replay_file": "evidence/model_v3_replay_sequence.jsonl",
+  "label_status": "agent_authored_provisional",
+  "budget_scope": {
+    "equal_budget_methods": [
+      "F2",
+      "F3",
+      "F4",
+      "F5"
+    ],
+    "separate_baseline": "F1",
+    "f1_note": "F1 is the complete fixed-set baseline: it runs every valid frozen mutant of the target function. It is reported separately from the shared-budget F2-F5 group."
+  },
+  "design_limits": {
+    "shared_replay": "F2/F3/F4 read the SAME frozen three-row replay sequence; their identical outcomes are fixed by this design. The feedback variable is not identifiable in this contrast.",
+    "cross_function_replay": "The frozen sequence was produced for ordinal('111') and is reused for intcomma and natural_list; it represents replay transport, not per-function model generation.",
+    "f2_batch": "search.py requests n=1 per round for every mode; F2 is iterative single-candidate generation, not a single batched call.",
+    "budget_partial": "With n=1 and max_rounds=4, at most 4 candidates per case can be produced even though max_candidates=8. time_budget_s is checked at round boundaries; max_model_calls is enforced in-loop.",
+    "candidate_yield": "F2-F4: 18 generated candidates, 2 valid; F5: 24 generated, 1 valid. Low valid-candidate yield limits what 0/3 can mean."
+  },
+  "unknown_policy": "INCONCLUSIVE / UNKNOWN / ERROR / TIMEOUT decisions are classified as UNKNOWN and reported separately. evidence_state additionally records whether any candidate reached the T0/T1 comparison.",
+  "call_count_semantics": "total_generator_requests counts provider.generate() calls, including replay-exhausted empty requests. new_live_model_calls=0. These are NOT live model calls.",
+  "timing_policy": "All methods including F1 are timed with time.monotonic(); no elapsed value is hard-coded.",
+  "claim_boundary": "F2/F3/F4 replay frozen REAL model responses captured during development; they are not fresh per-case live calls. No temperature/token/seed support was available; token counts are N/A.",
+  "negative_results_kept": true
+}

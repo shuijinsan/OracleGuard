@@ -1,0 +1,68 @@
+[
+  {
+    "id": "lost",
+    "target": "oracle_guard/compare.py",
+    "old": "    elif lost:\n",
+    "new": "    elif len(lost) > 1:\n"
+  },
+  {
+    "id": "offset",
+    "target": "oracle_guard/compare.py",
+    "old": "    elif lost:\n",
+    "new": "    elif len(lost) > len(gained):\n"
+  },
+  {
+    "id": "empty",
+    "target": "oracle_guard/compare.py",
+    "old": "    elif has_runtime_incomplete or not V or not K0:\n",
+    "new": "    elif has_runtime_incomplete or not V:\n"
+  },
+  {
+    "id": "missing",
+    "target": "oracle_guard/compare.py",
+    "old": "            excluded[\"missing_in_either\"].append(mid)\n",
+    "new": "            pass\n"
+  },
+  {
+    "id": "error",
+    "target": "oracle_guard/runner.py",
+    "old": "    elif framework_error or errors > 0:\n        status = \"ERROR\"\n",
+    "new": "    elif framework_error or errors > 0:\n        status = \"KILLED\"\n"
+  },
+  {
+    "id": "timeout",
+    "target": "oracle_guard/runner.py",
+    "old": "        status = \"TIMEOUT\"\n",
+    "new": "        status = \"KILLED\"\n"
+  },
+  {
+    "id": "exit",
+    "target": "oracle_guard/runner.py",
+    "old": "    normal_test_failure_exit = exit_code == 1\n",
+    "new": "    normal_test_failure_exit = exit_code != 0\n"
+  },
+  {
+    "id": "fixed",
+    "target": "oracle_guard/search.py",
+    "old": "        elif fixed == \"REGRESSION\":\n",
+    "new": "        elif fixed == \"REGRESSION\" and self.config.mode == \"deploy\":\n"
+  },
+  {
+    "id": "preflight",
+    "target": "oracle_guard/verify_cmd.py",
+    "old": "          and result.failures == 0 and result.errors == 0 and result.skipped == 0\n",
+    "new": "          and result.failures == 0 and result.errors == 0 and result.skipped < result.tests\n"
+  },
+  {
+    "id": "hash",
+    "target": "oracle_guard/integrity.py",
+    "old": "    ok = actual == expected and (expect_size is None or p.stat().st_size == expect_size)\n",
+    "new": "    ok = (expect_size is None or p.stat().st_size == expect_size)\n"
+  },
+  {
+    "id": "anomaly",
+    "target": "oracle_guard/search.py",
+    "old": "        elif self.execution_anomalies or fixed == \"INCONCLUSIVE\":\n",
+    "new": "        elif fixed == \"INCONCLUSIVE\":\n"
+  }
+]

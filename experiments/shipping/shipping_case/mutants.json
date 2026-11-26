@@ -1,0 +1,504 @@
+{
+  "records": [
+    {
+      "mutant_id": "M01",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "local rate +1",
+      "edit": [
+        "BASE_FEES[region]",
+        "(BASE_FEES[region] + int(region == \"local\"))"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = (BASE_FEES[region] + int(region == \"local\")) + _weight_surcharge(weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          0,
+          1,
+          "local"
+        ],
+        "expected": "6.00",
+        "P": [
+          "Decimal",
+          "6.00",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "7.00",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M02",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "domestic rate +1",
+      "edit": [
+        "BASE_FEES[region]",
+        "(BASE_FEES[region] + int(region == \"domestic\"))"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = (BASE_FEES[region] + int(region == \"domestic\")) + _weight_surcharge(weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          0,
+          1,
+          "domestic"
+        ],
+        "expected": "10.00",
+        "P": [
+          "Decimal",
+          "10.00",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "11.00",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M03",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "remote rate +1",
+      "edit": [
+        "BASE_FEES[region]",
+        "(BASE_FEES[region] + int(region == \"remote\"))"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = (BASE_FEES[region] + int(region == \"remote\")) + _weight_surcharge(weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          0,
+          1,
+          "remote"
+        ],
+        "expected": "18.00",
+        "P": [
+          "Decimal",
+          "18.00",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "19.00",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M04",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "apply next tier at 1kg",
+      "edit": [
+        "_weight_surcharge(weight)",
+        "(_weight_surcharge(weight) + 5 * (weight == 1))"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = BASE_FEES[region] + (_weight_surcharge(weight) + 5 * (weight == 1))\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          0,
+          1,
+          "local"
+        ],
+        "expected": "6.00",
+        "P": [
+          "Decimal",
+          "6.00",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "11.00",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M05",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "apply next tier at 3kg",
+      "edit": [
+        "_weight_surcharge(weight)",
+        "(_weight_surcharge(weight) + 7 * (weight == 3))"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = BASE_FEES[region] + (_weight_surcharge(weight) + 7 * (weight == 3))\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          0,
+          3,
+          "local"
+        ],
+        "expected": "11.00",
+        "P": [
+          "Decimal",
+          "11.00",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "18.00",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M06",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "apply next tier at 5kg",
+      "edit": [
+        "_weight_surcharge(weight)",
+        "(_weight_surcharge(weight) + 4 * (weight == 5))"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = BASE_FEES[region] + (_weight_surcharge(weight) + 4 * (weight == 5))\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          0,
+          5,
+          "local"
+        ],
+        "expected": "18.00",
+        "P": [
+          "Decimal",
+          "18.00",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "22.00",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M07",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "discard fractional excess kg",
+      "edit": [
+        "_weight_surcharge(weight)",
+        "_weight_surcharge(int(weight) if weight > 5 else weight)"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = BASE_FEES[region] + _weight_surcharge(int(weight) if weight > 5 else weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          0,
+          "5.1",
+          "local"
+        ],
+        "expected": "22.00",
+        "P": [
+          "Decimal",
+          "22.00",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "18.00",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M08",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "exclude exact threshold 99",
+      "edit": [
+        "amount < free_threshold",
+        "(amount < free_threshold or (is_member == True and amount == free_threshold))"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or (amount < free_threshold or (is_member == True and amount == free_threshold)):\n        regular_yuan = BASE_FEES[region] + _weight_surcharge(weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          99,
+          1,
+          "local",
+          true
+        ],
+        "expected": "0.00",
+        "P": [
+          "Decimal",
+          "0.00",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "4.80",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M09",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "exclude exact threshold 199",
+      "edit": [
+        "amount < free_threshold",
+        "(amount < free_threshold or (is_member == False and amount == free_threshold))"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or (amount < free_threshold or (is_member == False and amount == free_threshold)):\n        regular_yuan = BASE_FEES[region] + _weight_surcharge(weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          199,
+          1,
+          "local",
+          false
+        ],
+        "expected": "0.00",
+        "P": [
+          "Decimal",
+          "0.00",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "6.00",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M10",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "grant remote free shipping",
+      "edit": [
+        "region == \"remote\" or amount < free_threshold",
+        "amount < free_threshold"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if amount < free_threshold:\n        regular_yuan = BASE_FEES[region] + _weight_surcharge(weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          250,
+          1,
+          "remote"
+        ],
+        "expected": "18.00",
+        "P": [
+          "Decimal",
+          "18.00",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "0.00",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M11",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "discount base only",
+      "edit": [
+        "regular_yuan * (80 if is_member else 100)",
+        "regular_yuan * 100 - (20 * BASE_FEES[region] if is_member else 0)"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = BASE_FEES[region] + _weight_surcharge(weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * 100 - (20 * BASE_FEES[region] if is_member else 0)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          0,
+          2,
+          "local",
+          true
+        ],
+        "expected": "8.80",
+        "P": [
+          "Decimal",
+          "8.80",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "9.80",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M12",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "discount express fee",
+      "edit": [
+        "total_cents += EXPRESS_FEE_CENTS",
+        "total_cents += 640 if is_member else EXPRESS_FEE_CENTS"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = BASE_FEES[region] + _weight_surcharge(weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += 640 if is_member else EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          0,
+          1,
+          "local",
+          true,
+          true
+        ],
+        "expected": "12.80",
+        "P": [
+          "Decimal",
+          "12.80",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "11.20",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M13",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "waive express with regular fee",
+      "edit": [
+        "if is_express:",
+        "if is_express and total_cents:"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = BASE_FEES[region] + _weight_surcharge(weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express and total_cents:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          250,
+          1,
+          "local",
+          false,
+          true
+        ],
+        "expected": "8.00",
+        "P": [
+          "Decimal",
+          "8.00",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "0.00",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M14",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "order_amount defaults for None",
+      "edit": [
+        "validate_amount(order_amount)",
+        "validate_amount(0 if order_amount is None else order_amount)"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(0 if order_amount is None else order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = BASE_FEES[region] + _weight_surcharge(weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          null,
+          2,
+          "local"
+        ],
+        "expected": "ValueError",
+        "P": [
+          "ValueError",
+          "订单金额必须是有限数值。",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "11.00",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M15",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "order_amount defaults for ''",
+      "edit": [
+        "validate_amount(order_amount)",
+        "validate_amount(0 if order_amount == \"\" else order_amount)"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(0 if order_amount == \"\" else order_amount)\n    weight = validate_weight(weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = BASE_FEES[region] + _weight_surcharge(weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          "",
+          2,
+          "local"
+        ],
+        "expected": "ValueError",
+        "P": [
+          "ValueError",
+          "订单金额必须是有限数值。",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "11.00",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M16",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "weight defaults for None",
+      "edit": [
+        "validate_weight(weight)",
+        "validate_weight(1 if weight is None else weight)"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(1 if weight is None else weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = BASE_FEES[region] + _weight_surcharge(weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          10,
+          null,
+          "local"
+        ],
+        "expected": "ValueError",
+        "P": [
+          "ValueError",
+          "包裹重量必须是有限数值。",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "6.00",
+          false
+        ]
+      }
+    },
+    {
+      "mutant_id": "M17",
+      "function": "calculate_shipping",
+      "status": "valid",
+      "description": "weight defaults for ''",
+      "edit": [
+        "validate_weight(weight)",
+        "validate_weight(1 if weight == \"\" else weight)"
+      ],
+      "replacement_code": "def calculate_shipping(order_amount, weight, region, is_member=False, is_express=False):\n    \"\"\"返回保留两位小数的 Decimal 运费。非法参数引发 ValueError。\"\"\"\n    amount = validate_amount(order_amount)\n    weight = validate_weight(1 if weight == \"\" else weight)\n    region = validate_region(region)\n    for value, label in ((is_member, \"会员\"), (is_express, \"加急配送\")):\n        if not isinstance(value, bool):\n            raise ValueError(f\"{label}参数必须为布尔值。\")\n\n    free_threshold = 99 if is_member else 199\n    total_cents = 0\n    if region == \"remote\" or amount < free_threshold:\n        regular_yuan = BASE_FEES[region] + _weight_surcharge(weight)\n        # 常规费率均为整元，八折后每元恰为 80 分。\n        total_cents = regular_yuan * (80 if is_member else 100)\n    if is_express:\n        total_cents += EXPRESS_FEE_CENTS\n\n    # 直接指定两位小数，避免调用方的 Decimal 精度影响结果。\n    return Decimal((0, Decimal(total_cents).as_tuple().digits, -2))",
+      "witness": {
+        "args": [
+          10,
+          "",
+          "local"
+        ],
+        "expected": "ValueError",
+        "P": [
+          "ValueError",
+          "包裹重量必须是有限数值。",
+          false
+        ],
+        "M": [
+          "Decimal",
+          "6.00",
+          false
+        ]
+      }
+    }
+  ]
+}

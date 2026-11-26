@@ -1,0 +1,67 @@
+{
+  "methods": {
+    "A": {
+      "TP": 0,
+      "FP": 0,
+      "TN": 0,
+      "FN": 0,
+      "unknown": 1,
+      "detection_rate": null,
+      "false_positive_rate": null,
+      "precision": null
+    },
+    "B": {
+      "TP": 0,
+      "FP": 0,
+      "TN": 0,
+      "FN": 0,
+      "unknown": 1,
+      "detection_rate": null,
+      "false_positive_rate": null,
+      "precision": null
+    },
+    "C": {
+      "TP": 0,
+      "FP": 0,
+      "TN": 0,
+      "FN": 0,
+      "unknown": 1,
+      "detection_rate": null,
+      "false_positive_rate": null,
+      "precision": null
+    },
+    "D": {
+      "TP": 0,
+      "FP": 0,
+      "TN": 0,
+      "FN": 0,
+      "unknown": 1,
+      "detection_rate": null,
+      "false_positive_rate": null,
+      "precision": null
+    },
+    "E": {
+      "TP": 0,
+      "FP": 0,
+      "TN": 0,
+      "FN": 0,
+      "unknown": 1,
+      "detection_rate": null,
+      "false_positive_rate": null,
+      "precision": null
+    }
+  },
+  "generated_at": "2026-11-26T05:18:21.805540+00:00",
+  "kind": "artificial_stress_test (NOT a naturally occurring case, NOT model-generated)",
+  "case_id": "S01",
+  "function": "natural_list",
+  "MS0": 0.6363636363636364,
+  "MS1": 0.9090909090909091,
+  "lost_ids": "M012",
+  "gained_ids": "M006;M007;M008;M009",
+  "decision": "REGRESSION",
+  "traditional_method_C": "PASS",
+  "oracle_method_E": "ALERT",
+  "baseline_pass": true,
+  "core_claim_demonstrated": true
+}

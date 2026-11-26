@@ -1,0 +1,23 @@
+{
+  "source_repo": "python-humanize/humanize",
+  "commit": "a95004512dde4e8f0269946bb4af754382347441",
+  "hash_convention": "sha256 of the exact on-disk file bytes (newline=None; includes OS line endings)",
+  "modules": {
+    "_i18n_shim.py": {
+      "sha256": "c464afefc612f794befb9fa12f21473db0ee209727a6c3c7b0bb25c04fed2134",
+      "bytes": 946
+    },
+    "ordinal_base.py": {
+      "sha256": "aa54bda67388107bfa393a3930452141612570a80a76d98a555134ae1f787e76",
+      "bytes": 3218
+    },
+    "intcomma_base.py": {
+      "sha256": "92d98426fc99c8ae86af4a8e0f3576514e44fad658be1dbfe742f55d083c7f15",
+      "bytes": 3160
+    },
+    "natural_list_base.py": {
+      "sha256": "3b418b6c9e95d375dfa6d2a69411066bc536fcff6d981bbb627995c0a1769c0a",
+      "bytes": 934
+    }
+  }
+}

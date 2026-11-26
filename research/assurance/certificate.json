@@ -1,0 +1,33 @@
+{
+  "status": "VERIFIED",
+  "claims": [
+    "regression suite",
+    "fixed input integrity",
+    "S01 evidence agreement"
+  ],
+  "S01": {
+    "lost": [
+      "M012"
+    ],
+    "gained": [
+      "M006",
+      "M007",
+      "M008",
+      "M009"
+    ],
+    "retained": [
+      "M010",
+      "M011",
+      "M013",
+      "M014",
+      "M015",
+      "M016"
+    ],
+    "mutation_score": {
+      "t0": 0.6363636363636364,
+      "t1": 0.9090909090909091
+    },
+    "decision": "REGRESSION"
+  },
+  "cross_project_generalization": "NOT_VERIFIED"
+}

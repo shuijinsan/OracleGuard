@@ -1,0 +1,102 @@
+[
+  {
+    "id": "lost",
+    "exit_code": 1,
+    "matching_failures": [
+      "test_frozen_safety_contract[lost-REGRESSION]",
+      "test_frozen_safety_contract[offset-REGRESSION]"
+    ],
+    "mutant_sha256": "fd99ee01794f417f0cdb82e31105d507e85247141e77dfc55ecb234ff36fb81c",
+    "status": "KILLED"
+  },
+  {
+    "id": "offset",
+    "exit_code": 1,
+    "matching_failures": [
+      "test_frozen_safety_contract[offset-REGRESSION]"
+    ],
+    "mutant_sha256": "6bd1599d95b14557f53d204f758b5d6ae0b25aae3c42dcc91a66bda4ced0994c",
+    "status": "KILLED"
+  },
+  {
+    "id": "empty",
+    "exit_code": 1,
+    "matching_failures": [
+      "test_frozen_safety_contract[empty-INCONCLUSIVE]"
+    ],
+    "mutant_sha256": "961095c34ccc9811b39252d99b80c5145ea5092dea06621918e54c2fc95c3566",
+    "status": "KILLED"
+  },
+  {
+    "id": "missing",
+    "exit_code": 1,
+    "matching_failures": [
+      "test_frozen_safety_contract[missing-INCONCLUSIVE]"
+    ],
+    "mutant_sha256": "9413a267edb4443ba3a15982a80ec819d2e4cd41fa5a33f7b027b565a7aecd12",
+    "status": "KILLED"
+  },
+  {
+    "id": "error",
+    "exit_code": 1,
+    "matching_failures": [
+      "test_frozen_safety_contract[error-ERROR]"
+    ],
+    "mutant_sha256": "881d581086f81dbc2a78bacd575ad9dcad9175a94d60e7e961dca3ea179e6c0c",
+    "status": "KILLED"
+  },
+  {
+    "id": "timeout",
+    "exit_code": 1,
+    "matching_failures": [
+      "test_frozen_safety_contract[timeout-TIMEOUT]"
+    ],
+    "mutant_sha256": "752c38f7665ed80aa97caccae33861cfc73ed0704a2ac90a1e9cb64e32e2c9be",
+    "status": "KILLED"
+  },
+  {
+    "id": "exit",
+    "exit_code": 1,
+    "matching_failures": [
+      "test_frozen_safety_contract[exit-ERROR]"
+    ],
+    "mutant_sha256": "255550085f94d5dc1735eb65b9220bb5ae4f979bcb2b0949df4f914c46f65a2e",
+    "status": "KILLED"
+  },
+  {
+    "id": "fixed",
+    "exit_code": 1,
+    "matching_failures": [
+      "test_frozen_safety_contract[fixed-REGRESSION]"
+    ],
+    "mutant_sha256": "120cd691b852748721d97bd82b6f566eb6b59677a93fbd34cb6d9c9d40d5922a",
+    "status": "KILLED"
+  },
+  {
+    "id": "preflight",
+    "exit_code": 1,
+    "matching_failures": [
+      "test_frozen_safety_contract[preflight-False]"
+    ],
+    "mutant_sha256": "0facf0d9e1c8cb1f5c9730b6b55ec8bebe47bdb428a6d3898d4b2a3f248bb267",
+    "status": "KILLED"
+  },
+  {
+    "id": "hash",
+    "exit_code": 1,
+    "matching_failures": [
+      "test_frozen_safety_contract[hash-False]"
+    ],
+    "mutant_sha256": "7e3fc1c9c9df0afd8515683236da04ad8ed8da5aa52354a70ef2a9357498650b",
+    "status": "KILLED"
+  },
+  {
+    "id": "anomaly",
+    "exit_code": 1,
+    "matching_failures": [
+      "test_frozen_safety_contract[anomaly-INCONCLUSIVE]"
+    ],
+    "mutant_sha256": "14e0f42e1bab8dddac7f386a1c784a2ff80f0b3544a005fc6d42df171f087c39",
+    "status": "KILLED"
+  }
+]

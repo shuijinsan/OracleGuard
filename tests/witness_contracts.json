@@ -1,0 +1,13 @@
+{
+  "lost": "REGRESSION",
+  "offset": "REGRESSION",
+  "empty": "INCONCLUSIVE",
+  "missing": "INCONCLUSIVE",
+  "error": "ERROR",
+  "timeout": "TIMEOUT",
+  "exit": "ERROR",
+  "fixed": "REGRESSION",
+  "preflight": false,
+  "hash": false,
+  "anomaly": "INCONCLUSIVE"
+}

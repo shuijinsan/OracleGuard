@@ -1,0 +1,12 @@
+case_id,mutant_id,function,source,t0_status,t1_status,t0_exit,t1_exit,t0_tests,t1_tests,t0_log,t1_log,runtime_ms,valid,exclusion_reason
+S01,M006,natural_list,llm,SURVIVED,KILLED,0,1,8,10,logs/stress_S01_M006_t0.txt,logs/stress_S01_M006_t1.txt,1513,True,
+S01,M007,natural_list,llm,SURVIVED,KILLED,0,1,8,10,logs/stress_S01_M007_t0.txt,logs/stress_S01_M007_t1.txt,1466,True,
+S01,M008,natural_list,llm,SURVIVED,KILLED,0,1,8,10,logs/stress_S01_M008_t0.txt,logs/stress_S01_M008_t1.txt,1439,True,
+S01,M009,natural_list,llm,SURVIVED,KILLED,0,1,8,10,logs/stress_S01_M009_t0.txt,logs/stress_S01_M009_t1.txt,1450,True,
+S01,M010,natural_list,operator,KILLED,KILLED,1,1,8,10,logs/stress_S01_M010_t0.txt,logs/stress_S01_M010_t1.txt,1709,True,
+S01,M011,natural_list,operator,KILLED,KILLED,1,1,8,10,logs/stress_S01_M011_t0.txt,logs/stress_S01_M011_t1.txt,1701,True,
+S01,M012,natural_list,operator,KILLED,SURVIVED,1,0,8,10,logs/stress_S01_M012_t0.txt,logs/stress_S01_M012_t1.txt,1402,True,
+S01,M013,natural_list,operator,KILLED,KILLED,1,1,8,10,logs/stress_S01_M013_t0.txt,logs/stress_S01_M013_t1.txt,1670,True,
+S01,M014,natural_list,operator,KILLED,KILLED,1,1,8,10,logs/stress_S01_M014_t0.txt,logs/stress_S01_M014_t1.txt,1714,True,
+S01,M015,natural_list,operator,KILLED,KILLED,1,1,8,10,logs/stress_S01_M015_t0.txt,logs/stress_S01_M015_t1.txt,1550,True,
+S01,M016,natural_list,operator,KILLED,KILLED,1,1,8,10,logs/stress_S01_M016_t0.txt,logs/stress_S01_M016_t1.txt,1649,True,

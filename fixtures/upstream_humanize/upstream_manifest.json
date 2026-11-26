@@ -1,0 +1,47 @@
+{
+  "repo": "python-humanize/humanize",
+  "commit": "a95004512dde4e8f0269946bb4af754382347441",
+  "base_url": "https://raw.githubusercontent.com/python-humanize/humanize/a95004512dde4e8f0269946bb4af754382347441",
+  "files": {
+    "README.md": {
+      "sha256": "8a4dd84c71d1dfe61015ced2d7bce0c8046cfd70c70697657e72cfefaa4b4313",
+      "bytes": 6413,
+      "url": "https://raw.githubusercontent.com/python-humanize/humanize/a95004512dde4e8f0269946bb4af754382347441/README.md"
+    },
+    "src/humanize/__init__.py": {
+      "sha256": "69586bc9cba2dbe0daa63d9f82eed16f8511a9da1ccf2e1045cd5175a9028e40",
+      "bytes": 1072,
+      "url": "https://raw.githubusercontent.com/python-humanize/humanize/a95004512dde4e8f0269946bb4af754382347441/src/humanize/__init__.py"
+    },
+    "src/humanize/number.py": {
+      "sha256": "2ab61afb03ab23f183a94dc1693edec660652211bdafcf2efb4bf8752122e6fb",
+      "bytes": 17540,
+      "url": "https://raw.githubusercontent.com/python-humanize/humanize/a95004512dde4e8f0269946bb4af754382347441/src/humanize/number.py"
+    },
+    "src/humanize/filesize.py": {
+      "sha256": "f402b006fa15c56679b076e2e48010c512c937c6ecd8923ae511198ce5ab92f1",
+      "bytes": 3000,
+      "url": "https://raw.githubusercontent.com/python-humanize/humanize/a95004512dde4e8f0269946bb4af754382347441/src/humanize/filesize.py"
+    },
+    "src/humanize/lists.py": {
+      "sha256": "622534ad0d9e026280ec627f363ebe8c4be0dbe6345561b570187f5c3be726a1",
+      "bytes": 1015,
+      "url": "https://raw.githubusercontent.com/python-humanize/humanize/a95004512dde4e8f0269946bb4af754382347441/src/humanize/lists.py"
+    },
+    "tests/test_number.py": {
+      "sha256": "bcdc8f2ae797dab71f84e7ecf7dc54d425792ba65996f4b161e1884495caa323",
+      "bytes": 11928,
+      "url": "https://raw.githubusercontent.com/python-humanize/humanize/a95004512dde4e8f0269946bb4af754382347441/tests/test_number.py"
+    },
+    "tests/test_filesize.py": {
+      "sha256": "95a7bc63d8100bc8b7a19dce3dbf298b07bef75ffd30c79fd22078d33a9357aa",
+      "bytes": 3893,
+      "url": "https://raw.githubusercontent.com/python-humanize/humanize/a95004512dde4e8f0269946bb4af754382347441/tests/test_filesize.py"
+    },
+    "tests/test_lists.py": {
+      "sha256": "26c6a91e9daf254878f59ec9da906867fe0d86df0848ca0cb10e8b954a7f98a0",
+      "bytes": 914,
+      "url": "https://raw.githubusercontent.com/python-humanize/humanize/a95004512dde4e8f0269946bb4af754382347441/tests/test_lists.py"
+    }
+  }
+}

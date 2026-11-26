@@ -1,0 +1,11 @@
+{
+  "utc": "2026-11-26T06:11:05.546867+00:00",
+  "files": {
+    "mutants.json": "e5a3327ef29a7fb3b9d3564653cd48cc6e09c3b6432a09995707e6f75d233ae7",
+    "shipping.py": "612f7551afa204b3ebf6cd44a30a6454b9ddc3238131cf7dda6f360a640a066d",
+    "spec-audit.json": "6eda86c28e4c93402211d22a6be5a08f0ca0faf3f59bd81e63255c87edc6b225",
+    "t0.py": "d63958fb30270f0ecd301153dee29d77aeb9dc8c6bcbe0e5dfbcaae2e5b59287",
+    "t1.py": "fd93e0122d5ec4bc0c17baf1bc9287c498966d34f82c96628686ad2fa3454913"
+  },
+  "gate": "Both suites must pass P. Coverage gate compares covered line and branch fractions separately on P. Score gate requires nondecrease. OracleGuard uses native verify. Independent pytest compares every pair."
+}

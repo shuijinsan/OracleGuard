@@ -1,0 +1,2 @@
+# Frozen research inputs must round-trip byte for byte across Git checkouts.
+* -text

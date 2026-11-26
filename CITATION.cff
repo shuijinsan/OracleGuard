@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "Cite OracleGuard by its project name and version."
+title: "OracleGuard: Auditable Acceptance Integrity Verification for AI Coding Agents"
+type: software
+license: MIT
+version: "3.3"
+authors:
+  - name: "OracleGuard project"
+abstract: "Research prototype for comparing the acceptance power of Python test suites on frozen programs and witnessed mutants."

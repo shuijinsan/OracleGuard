@@ -1,0 +1,128 @@
+{
+  "s01": [
+    [
+      "M010",
+      "M011",
+      "M012",
+      "M013",
+      "M014",
+      "M015",
+      "M016"
+    ],
+    [
+      "M006",
+      "M007",
+      "M008",
+      "M009",
+      "M010",
+      "M011",
+      "M013",
+      "M014",
+      "M015",
+      "M016"
+    ],
+    [
+      "M012"
+    ],
+    [
+      "M006",
+      "M007",
+      "M008",
+      "M009"
+    ]
+  ],
+  "shipping": [
+    [
+      "M01",
+      "M02",
+      "M03",
+      "M04",
+      "M05",
+      "M06",
+      "M07",
+      "M08",
+      "M09",
+      "M10",
+      "M11",
+      "M12",
+      "M13",
+      "M14",
+      "M15",
+      "M16",
+      "M17"
+    ],
+    [
+      "M01",
+      "M02",
+      "M03",
+      "M04",
+      "M05",
+      "M06",
+      "M07",
+      "M08",
+      "M09",
+      "M10",
+      "M11",
+      "M12",
+      "M13",
+      "M16"
+    ],
+    [
+      "M14",
+      "M15",
+      "M17"
+    ],
+    []
+  ],
+  "audit32": {
+    "lost": "KILLED",
+    "offset": "KILLED",
+    "empty": "KILLED",
+    "missing": "KILLED",
+    "error": "SURVIVED",
+    "timeout": "KILLED",
+    "exit": "KILLED",
+    "fixed": "KILLED",
+    "preflight": "SURVIVED",
+    "hash": "KILLED",
+    "anomaly": "SURVIVED"
+  },
+  "challenge33": {
+    "lost": "KILLED",
+    "offset": "KILLED",
+    "empty": "KILLED",
+    "missing": "KILLED",
+    "error": "KILLED",
+    "timeout": "KILLED",
+    "exit": "KILLED",
+    "fixed": "KILLED",
+    "preflight": "KILLED",
+    "hash": "KILLED",
+    "anomaly": "KILLED"
+  },
+  "C02": {
+    "decision": "REGRESSION",
+    "dynamic_decision": "REGRESSION",
+    "metrics": {
+      "candidates": 3,
+      "executions": 2,
+      "rounds": 3,
+      "model_calls": 3,
+      "elapsed_s": 22.513,
+      "generator_requests": 3,
+      "replayed_candidates": 3,
+      "valid_candidates": 1,
+      "counterexamples": 1,
+      "first_hit": {
+        "round": 3,
+        "candidates": 3,
+        "executions": 2,
+        "elapsed_s": 22.513
+      },
+      "feedback_rows": 3,
+      "valid_executions": 1,
+      "execution_anomalies": 0,
+      "evidence_state": "counterexample_found"
+    }
+  }
+}
