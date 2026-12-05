@@ -17,4 +17,4 @@ $py = (Resolve-Path .venv/Scripts/python.exe).Path
 
 Use a new run name on each invocation. S01 and C02 return 1 when they verify regression, 2 for an inconclusive verification. self-check returns 0 on its expected contract. Compare the new matrices with research/fixed, research/holdout and research/shipping. F2–F4 consume the same previously recorded response rows; no live model is necessary. ShippingCalc reproduction uses the previously frozen 17 mutants, unchanged original tests, 34 independent pytest runs and native verify. Read the decisions and JUnit rather than comparing elapsed time or temporary paths.
 
-The private delivery preserves full historical logs, raw JUnit, development requests and the original release archive. Each public comparison file is a reproducible input, an aggregate, or a privacy-reviewed extract. For the original v3.2 protocol consult audit-v32/audit_report.md in the private archive. The new contract challenges use their own protocol.
+Public comparison files contain reproducible inputs, aggregates and privacy-reviewed extracts. Contract challenges use the release protocol documented in this repository.

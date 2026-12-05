@@ -1,7 +1,7 @@
 # OracleGuard
 **Auditable Acceptance Integrity Verification for AI Coding Agents**
 
-A reproducible research prototype for reviewing changes to Python acceptance tests. An agent can improve production code and still remove an assertion that mattered. OracleGuard tests both suites against the same reference implementation and the same frozen, witnessed faults, then identifies which previously detected faults now survive.
+An open-source verifier for reviewing changes to Python acceptance tests. OracleGuard runs both suites against the same reference implementation and frozen, witnessed faults, then identifies which previously detected faults now survive.
 
 ## Two complementary experiments
 
@@ -38,11 +38,11 @@ A successful self-check runs 65 tests and produces a certificate and JUnit. Use 
 | fixtures/, mutants/, evidence/ | Version-bound programs, tests, mutants and frozen offline replay |
 | scripts/, experiments/shipping/ | Historical experiment runners and the external case |
 | research/ | Fixed-set, holdout, audit, assurance and ShippingCalc results |
-| docs/ | Historical changes, third-party notices and final report |
+| docs/ | Technical report and third-party notices |
 | results/ | Input manifests and newly generated local runs |
 
-## Research limits
+## Evaluation scope
 
-On twelve historical changes, C and E each detected four of six labeled weakenings, with no alerts on four benign cases. Two labels were uncertain. None of F1–F5 found a counterexample on the six-case holdout. F2–F4 share replay data, so their comparison cannot establish an effect caused by feedback. C02 demonstrates a particular counterexample. The v3.2 8/11 and v3.3 11/11 directed-challenge counts use different test protocols. The release self-check establishes specific checks on its frozen inputs. ShippingCalc contributes one external project, one maintenance change and one manually designed mutant set.
+On twelve historical changes, C and E each detected four of six labeled weakenings and produced no alerts on four benign cases; two labels remain under review. F1–F5 found no counterexample on the six-case holdout. F2–F4 share replay data, so their comparison measures outcomes under a common replay rather than the causal effect of feedback. C02 supplies a concrete counterexample. The v3.2 8/11 and v3.3 11/11 directed-challenge counts come from different protocols. The release self-check covers its frozen inputs. ShippingCalc covers one external project, one maintenance change and one manually designed mutant set.
 
 [中文介绍](README.zh-CN.md) · [Trust boundary](SECURITY.md) · [License status](LICENSE) · [Citation](CITATION.cff)
