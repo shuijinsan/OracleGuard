@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
 > 最后更新：2026-12-25 全面产品化审计后  
-> 当前阶段：**产品化升级阶段二：审计/自检修复已提交，报告导出与 loopback Host 校验完成，全量 82 项测试通过；未 push/Release**  
+> 当前阶段：**产品化升级阶段三启动：S01 交互矩阵、M012 证据卡、报告导出已完成，全量 84 项测试通过；未 push/Release**  
 > 分支：`agent-mvp`  
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -148,13 +148,15 @@ S01: REGRESSION, lost=[M012], gained=[M006-M009], 63.64% -> 90.91%
 ```
 
 - 随后完成验收报告导出：新增 `report_service.py`，支持 `GET /api/runs/<task_id>/report?format=md|json`，详情页提供 Markdown/JSON 下载入口；报告只读取已持久化证据，不重新判定 Core 结果。
-- 本地 Web 增加 loopback Host 校验，拒绝伪造外部 Host；新增报告与 Host 测试 3 项。
+- 本地 Web 增加 loopback Host 校验，拒绝伪造外部 Host；新增报告与 Host 测试 3 项，当时全量 `82 passed`。
+- 新增 `matrix_service.py` 和 S01 错误样本对比矩阵：聚合初始验收/各修复轮次的 `verify_result.json` 与冻结变异目录，支持分类筛选、关键词搜索、卡片证据懒加载和 M012 行为见证展示。
+- 真实任务 `og_20261225T103416Z` 聚合结果：初始 `REGRESSION`，`LOST=1`、`GAINED=4`、`RETAINED=6`，Lost 为 M012；修复第 1 轮 `NO_OBSERVED_REGRESSION`，`GAINED=4`、`RETAINED=7`。
 
 ```text
-82 passed in 37.66s
+84 passed in 39.62s
 ```
 
-- 下一优先级：通用 Manifest/预检闭环、S01 交互矩阵、结果筛选与 Agent 统一工具事件。
+- 下一优先级：通用 Manifest/预检闭环、验收工作台表单、结果表格排序和 Agent 统一工具事件。
 - 按本人要求不接入 Codex；后续只做通用 CLI、JSON、CI/Hook 等质量门禁接口。
 
 ## 3. 运行命令

@@ -18,6 +18,7 @@ from .agent_service import run_diagnosis
 from .contracts import ExecutionBudget, TaskStatus
 from .diagnosis_agent import ProviderConfigurationError
 from .guard_tools import AgentToolError, resolve_within
+from .matrix_service import get_matrix_evidence, task_matrices
 from .repair_service import apply_authorized_repair
 from .report_service import report_filename, render_acceptance_report, render_json_report
 
@@ -81,6 +82,22 @@ pre.code{background:#0d1426;color:#dbe6ff;padding:13px;border-radius:12px;overfl
 .round h4{margin:0 0 9px;display:flex;gap:9px;align-items:center;flex-wrap:wrap}
 .kv{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;margin:8px 0}.kv .k{color:var(--muted)}
 .loading{color:var(--brand);font-weight:700}.muted{color:var(--muted)}.mono{font-family:ui-monospace,Consolas,monospace}
+.matrix-tabs,.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.filter-btn,.tab-btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font-size:12px;color:var(--muted)}
+.filter-btn.active,.tab-btn.active{border-color:var(--brand);background:var(--info-bg);color:var(--info);font-weight:800}
+.matrix-search{max-width:260px;padding:7px 10px}
+.mutant-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:10px}
+.mutant-card{text-align:left;border:1px solid var(--line);border-radius:13px;padding:11px;background:#fff;color:var(--ink)}
+.mutant-card:hover{border-color:var(--brand);box-shadow:0 0 0 3px rgba(49,87,255,.10)}
+.mutant-card.LOST{border-color:#fda29b;background:var(--bad-bg)}
+.mutant-card.GAINED{border-color:#73dcb1;background:var(--ok-bg)}
+.mutant-card.RETAINED{border-color:#b2ccff;background:var(--info-bg)}
+.mutant-card.SURVIVED_BOTH{border-color:#fedf89;background:var(--warn-bg)}
+.mutant-card.INVALID{border-color:#d0d5dd;background:#f2f4f7}
+.mutant-card .top{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:5px}
+.mutant-card .desc{font-size:12px;color:#344054;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mutant-card .states{font-size:12px;color:var(--muted);margin-top:7px;font-family:ui-monospace,Consolas,monospace}
+.evidence-pop{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:13px;background:#fcfdff}
 @media(max-width:980px){.layout{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
@@ -117,8 +134,15 @@ pre.code{background:#0d1426;color:#dbe6ff;padding:13px;border-radius:12px;overfl
 <div id="toast" class="toast"></div>
 <script>
 const $=id=>document.getElementById(id);
-let runs=[], currentId=null;
+let runs=[], currentId=null, detailData=null;
+let matrixState={key:"initial",filter:"ALL",q:""};
+const CATEGORY_META={
+ LOST:{label:"检出丢失",cls:"red"}, GAINED:{label:"新增检出",cls:"green"},
+ RETAINED:{label:"持续检出",cls:"blue"}, SURVIVED_BOTH:{label:"持续存活",cls:"orange"},
+ INVALID:{label:"执行异常",cls:"gray"}
+};
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function prettyValue(v){if(v==null||v==="")return "-";if(typeof v==="string")return v;return JSON.stringify(v)}
 function pct(x){return typeof x==="number"?(x*100).toFixed(1)+"%":"N/A"}
 function statusClass(s){if(["REPAIR_VERIFIED","COMPLETED"].includes(s))return "green";if(["REGRESSION","AWAITING_REPAIR_AUTHORIZATION","FAILED","REPAIR_BUDGET_EXHAUSTED"].includes(s))return "red";if(["REPAIR_RUNNING","VERIFYING","ANALYZING_EVIDENCE"].includes(s))return "blue";return "orange"}
 function toast(msg,ok=true){const t=$("toast");t.className="toast "+(ok?"ok":"err");t.textContent=msg;setTimeout(()=>t.className="toast",5200)}
@@ -143,7 +167,60 @@ function roundHtml(r){const x=r.result||{};return `<div class="round"><h4>第 ${
  ${r.summary?`<pre class="code">${esc(r.summary)}</pre>`:""}
  <details><summary>查看修复 diff</summary><pre class="code">${esc(r.diff||"")}</pre></details>
  <details><summary>查看授权 JSON</summary><pre class="code">${esc(JSON.stringify(r.authorization||{},null,2))}</pre></details></div>`}
-function renderDetail(d){const t=d.task||{},g=d.diagnosis||{},score=g.mutation_score||{};const canRepair=t.status==="AWAITING_REPAIR_AUTHORIZATION"&&(g.lost||[]).includes("M012");
+function currentMatrix(){const ms=detailData?.matrices||[];return ms.find(x=>x.key===matrixState.key)||ms[0]||null}
+function matrixTabsHtml(ms){if(ms.length<=1)return "";return `<div class="matrix-tabs">${ms.map(m=>`<button class="tab-btn ${m.key===matrixState.key?"active":""}" onclick="selectMatrix('${esc(m.key)}')">${esc(m.label)}</button>`).join("")}</div>`}
+function matrixSectionHtml(d){
+ const ms=d.matrices||[]; if(!ms.length)return "";
+ if(!ms.some(m=>m.key===matrixState.key))matrixState.key=ms[0].key;
+ const m=ms.find(x=>x.key===matrixState.key)||ms[0];
+ const filters=[["ALL","全部"],["LOST","丢失"],["GAINED","新增"],["RETAINED","保留"],["SURVIVED_BOTH","存活"],["INVALID","异常"]];
+ return `<div class="section"><h3>错误样本对比矩阵</h3>
+  <p class="hint">KILLED 表示测试发现了该错误版本，SURVIVED 表示错误版本未被测试抓住。新增检出不能抵消原有检出丢失。</p>
+  ${matrixTabsHtml(ms)}
+  <div class="filters">${filters.map(([k,label])=>`<button class="filter-btn ${matrixState.filter===k?"active":""}" onclick="setMatrixFilter('${k}')">${label} ${k==="ALL"?m.items.length:(m.counts[k]||0)}</button>`).join("")}
+   <input class="matrix-search" placeholder="搜索 ID、功能或错误描述" value="${esc(matrixState.q)}" oninput="matrixState.q=this.value;renderMatrixGrid()"/>
+  </div>
+  <div id="matrixGrid" class="mutant-grid"></div><div id="matrixEvidence"></div></div>`;
+}
+function selectMatrix(key){matrixState.key=key;matrixState.filter="ALL";matrixState.q="";$("detail").innerHTML=renderDetail(detailData);renderMatrixGrid()}
+function setMatrixFilter(key){matrixState.filter=key;renderMatrixGrid()}
+function renderMatrixGrid(){
+ const m=currentMatrix(), grid=$("matrixGrid"); if(!m||!grid)return;
+ const q=matrixState.q.trim().toLowerCase();
+ const items=m.items.filter(x=>{
+  if(matrixState.filter!=="ALL"&&x.category!==matrixState.filter)return false;
+  if(!q)return true;
+  return [x.mutant_id,x.function,x.fault_description,x.t0_status,x.t1_status].join(" ").toLowerCase().includes(q);
+ });
+ if(!items.length){grid.innerHTML='<div class="empty">没有符合筛选条件的错误样本。</div>';return}
+ grid.innerHTML=items.map(x=>{const meta=CATEGORY_META[x.category]||{label:x.category,cls:"gray"};
+  return `<button class="mutant-card ${esc(x.category)}" onclick="loadMatrixEvidence('${esc(m.key)}','${esc(x.mutant_id)}')">
+   <div class="top"><span class="mono">${esc(x.mutant_id)}</span><span class="pill ${meta.cls}">${meta.label}</span></div>
+   <div class="desc">${esc(x.fault_description||"暂无通俗描述")}</div>
+   <div class="states">T0 ${esc(x.t0_status||"缺失")} → T1 ${esc(x.t1_status||"缺失")}</div>
+  </button>`}).join("");
+}
+async function loadMatrixEvidence(source,id){
+ const panel=$("matrixEvidence"); panel.innerHTML='<div class="evidence-pop"><span class="loading">正在读取 '+esc(id)+' 原始证据…</span></div>';
+ try{
+  const e=await api(`/api/runs/${encodeURIComponent(currentId)}/evidence/${encodeURIComponent(id)}?matrix=${encodeURIComponent(source)}`);
+  const witness=(currentMatrix()?.items||[]).find(x=>x.mutant_id===id)||{};
+  const t0=(e.t0_failure_evidence||[]).slice(0,3).join("\n"),t1=(e.t1_failure_evidence||[]).slice(0,3).join("\n");
+  panel.innerHTML=`<div class="evidence-pop"><h4>${esc(id)} 测试证据</h4>
+   <div class="kv">
+     <div class="k">错误说明</div><div>${esc(witness.fault_description||"-")}</div>
+     <div class="k">触发输入</div><div>${esc(prettyValue(witness.witness_input))}</div>
+     <div class="k">正确行为</div><div>${esc(prettyValue(witness.expected_original))}</div>
+     <div class="k">错误版本行为</div><div>${esc(prettyValue(witness.expected_mutant))}</div>
+   </div>
+   <div class="kv"><div class="k">T0</div><div>${esc(e.t0_status)}；${esc(e.t0_tests??"-")} tests，${esc(e.t0_failures??"-")} failures</div>
+   <div class="k">T1</div><div>${esc(e.t1_status)}；${esc(e.t1_tests??"-")} tests，${esc(e.t1_failures??"-")} failures</div></div>
+   ${t0?`<pre class="code">${esc(t0)}</pre>`:'<p class="hint">T0 无失败断言文本。</p>'}
+   ${t1?`<pre class="code">${esc(t1)}</pre>`:'<p class="hint">T1 无失败断言文本；若状态为 SURVIVED，表示新测试未抓住该错误。</p>'}
+  </div>`;
+ }catch(err){panel.innerHTML='<div class="evidence-pop">证据读取失败：'+esc(err.message)+"</div>"}
+}
+function renderDetail(d){detailData=d;const t=d.task||{},g=d.diagnosis||{},score=g.mutation_score||{};const canRepair=t.status==="AWAITING_REPAIR_AUTHORIZATION"&&(g.lost||[]).includes("M012");
  $("detail").innerHTML=`
  <div class="row"><div><h2 style="border:0;padding:0">${esc(t.task_id)}</h2><div class="hint">${esc(t.request||"未填写维护请求")}</div></div>
  <span class="pill ${statusClass(t.status)}">${esc(t.status)}</span><span class="pill gray">${esc(t.provider)}</span></div>
@@ -153,6 +230,7 @@ function renderDetail(d){const t=d.task||{},g=d.diagnosis||{},score=g.mutation_s
  </div>
  <div class="cards" style="margin-top:14px">${metric("T0 分数",pct(score.t0))}${metric("当前 T1 分数",pct(score.t1))}${metric("Lost",(g.lost||[]).length)}${metric("Gained",(g.gained||[]).length)}</div>
  <div class="row"><span class="pill red">Lost: ${esc((g.lost||[]).join(", ")||"无")}</span><span class="pill green">Gained: ${esc((g.gained||[]).join(", ")||"无")}</span><span class="pill blue">Retained: ${esc((g.retained||[]).join(", ")||"无")}</span></div>
+ ${matrixSectionHtml(d)}
  <div class="section"><h3>Agent 解释</h3><pre class="code">${esc(g.explanation?g.explanation.summary:"诊断尚未生成")}</pre>
  ${g.explanation&&g.explanation.repair_steps&&g.explanation.repair_steps.length?`<ol>${g.explanation.repair_steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol>`:""}</div>
  <div class="section"><h3>Lost 证据</h3>${evidenceTable(g.evidence)}</div>
@@ -162,7 +240,9 @@ function renderDetail(d){const t=d.task||{},g=d.diagnosis||{},score=g.mutation_s
    <label>授权说明</label><input id="authNote" type="text" value="通过本地控制台授权恢复 M012 对应测试覆盖" />
    <div class="row" style="margin-top:12px"><button class="primary" id="repairBtn" onclick="repairRun('${esc(t.task_id)}')">授权并复跑</button><span class="hint">真实执行约 40–60 秒</span></div></div>`:""}
  ${d.rounds&&d.rounds.length?`<div class="section"><h3>修复轮次</h3>${d.rounds.map(roundHtml).join("")}</div>`:""}
- ${d.repair_task_markdown?`<div class="section"><h3>修复工单</h3><pre class="code">${esc(d.repair_task_markdown)}</pre></div>`:""}`}
+ ${d.repair_task_markdown?`<div class="section"><h3>修复工单</h3><pre class="code">${esc(d.repair_task_markdown)}</pre></div>`:""}`;
+ renderMatrixGrid();
+}
 async function diagnose(){const btn=$("diagnoseBtn");btn.disabled=true;$("runHint").textContent="Core 正在真实执行，约 1 分钟…";
  try{const s=await api("/api/diagnose",{method:"POST",body:JSON.stringify({manifest:$("manifest").value,provider:$("provider").value,request:$("request").value})});
  toast("诊断完成："+s.status);currentId=s.task_id;await loadRuns(s.task_id)}catch(e){toast(e.message,false)}finally{btn.disabled=false;$("runHint").textContent=""}}
@@ -263,6 +343,7 @@ def get_run_detail(repo: Path, task_id: str) -> dict[str, Any]:
         "summary_markdown": _read_text(task_dir / "summary.md"),
         "rounds": _rounds(task_dir),
         "events": events,
+        "matrices": task_matrices(repo, task_dir),
     }
 
 
@@ -397,12 +478,23 @@ def make_handler(repo: Path):
                             render_acceptance_report(detail),
                             "text/markdown",
                         )
+                elif evidence_match := re.fullmatch(
+                    r"/api/runs/([A-Za-z0-9_-]+)/evidence/(M\d{3,})", path
+                ):
+                    task_dir = _task_dir(repo, evidence_match.group(1))
+                    matrix_key = parse_qs(parsed.query).get("matrix", ["initial"])[0]
+                    evidence = get_matrix_evidence(
+                        task_dir, matrix_key, evidence_match.group(2)
+                    )
+                    self._send_json(200, evidence)
                 elif match := re.fullmatch(r"/api/runs/([A-Za-z0-9_-]+)", path):
                     self._send_json(200, get_run_detail(repo, match.group(1)))
                 else:
                     self._send_json(404, {"error": "not found"})
             except HttpError as exc:
                 self._send_json(exc.status, {"error": str(exc)})
+            except AgentToolError as exc:
+                self._send_json(400, {"error": str(exc)})
             except Exception as exc:  # noqa: BLE001 - local API boundary
                 self._send_json(500, {"error": f"{type(exc).__name__}: {exc}"})
 

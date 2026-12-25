@@ -250,6 +250,89 @@ def test_report_export_rejects_unknown_format(client):
         assert "format" in payload["error"]
 
 
+def test_run_detail_builds_interactive_matrix(client):
+    base, repo = client
+    task_dir = repo / "agent_runs" / "og_matrix_1"
+    verify_dir = task_dir / "core"
+    verify_dir.mkdir(parents=True)
+    (task_dir / "task.json").write_text(
+        json.dumps({"task_id": "og_matrix_1", "status": "AWAITING_REPAIR_AUTHORIZATION"}),
+        encoding="utf-8",
+    )
+    (verify_dir / "verify_result.json").write_text(
+        json.dumps(
+            {
+                "decision": "REGRESSION",
+                "exit_code": 1,
+                "mutation_score": {"t0": 0.636, "t1": 0.909},
+                "lost": ["M012"],
+                "gained": ["M006"],
+                "retained": [],
+                "expected_mutant_ids": ["M006", "M012"],
+                "events": [
+                    {"mutant_id": "M006", "t0": "SURVIVED", "t1": "KILLED"},
+                    {"mutant_id": "M012", "t0": "KILLED", "t1": "SURVIVED"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    mutant_dir = repo / "mutants"
+    mutant_dir.mkdir()
+    (mutant_dir / "manifest.json").write_text(
+        json.dumps(
+            {
+                "records": [
+                    {
+                        "mutant_id": "M012",
+                        "function": "natural_list",
+                        "fault_description": "uses last item twice",
+                        "witness_input": ["a", "b"],
+                        "expected_original": "a and b",
+                        "expected_mutant": "b and b",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    status, _, body = _get(base, "/api/runs/og_matrix_1")
+    assert status == 200
+    data = json.loads(body)
+    matrix = data["matrices"][0]
+    assert matrix["key"] == "initial"
+    assert matrix["counts"]["LOST"] == 1
+    assert matrix["counts"]["GAINED"] == 1
+    m012 = next(item for item in matrix["items"] if item["mutant_id"] == "M012")
+    assert m012["category"] == "LOST"
+    assert m012["fault_description"] == "uses last item twice"
+    assert m012["witness_input"] == ["a", "b"]
+    assert m012["expected_original"] == "a and b"
+    assert m012["expected_mutant"] == "b and b"
+
+
+def test_matrix_evidence_endpoint(client, monkeypatch):
+    base, repo = client
+    task_dir = repo / "agent_runs" / "og_evidence_1"
+    (task_dir / "core").mkdir(parents=True)
+    (task_dir / "task.json").write_text(
+        json.dumps({"task_id": "og_evidence_1", "status": "AWAITING_REPAIR_AUTHORIZATION"}),
+        encoding="utf-8",
+    )
+
+    def fake_evidence(task_dir_arg, matrix_key, mutant_id):
+        assert matrix_key == "initial"
+        assert mutant_id == "M012"
+        return {"mutant_id": "M012", "t0_status": "KILLED", "t1_status": "SURVIVED"}
+
+    monkeypatch.setattr(web, "get_matrix_evidence", fake_evidence)
+    status, _, body = _get(base, "/api/runs/og_evidence_1/evidence/M012?matrix=initial")
+    body = json.loads(body)
+    assert status == 200
+    assert body["t1_status"] == "SURVIVED"
+
+
 def test_loopback_host_validation_rejects_foreign_host(client):
     base, _ = client
     host, port = base.replace("http://", "").split(":")
