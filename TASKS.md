@@ -29,8 +29,8 @@
 
 | ID | 优先级 | 任务 | 验收标准 | 状态 | 证据/位置 |
 |---|---|---|---|---|---|
-| T101 | P0 | 本地 Web 增加 Host 校验和可选 token | 非允许 Host/错误 token 被拒；本机正常流程通过；补测试 | TODO | `oracle_guard/agent/web.py`、`tests/test_agent_web.py` |
-| T102 | P0 | 报告导出 API/按钮 | 可导出 JSON/Markdown 验收报告，内容来自真实任务目录 | TODO | 建议新增 `report_service.py` 与 `/api/runs/<id>/export` |
+| T101 | P0 | 本地 Web 增加 loopback Host 校验；可选 token 留待公网部署前 | 非允许 Host 被拒；本机正常流程通过；补测试 | PARTIAL | 已完成 Host 校验：`web.py`、`test_loopback_host_validation_rejects_foreign_host`；token 未实现 |
+| T102 | P0 | 报告导出 API/按钮 | 可导出 JSON/Markdown 验收报告，内容来自真实任务目录 | DONE | `report_service.py`、`GET /api/runs/<id>/report?format=md|json`、详情页按钮、3 项测试 |
 | T103 | P0 | 通用 Manifest 校验与预检入口 | UI 可输入本地 Manifest，先展示路径/哈希/样本错误，再允许执行 | TODO | 复用 `integrity.py`、`verify_cmd.py` |
 | T104 | P1 | 任务取消/超时/异常状态落盘 | 取消、Core 非零退出、超时、坏 XML、完整性异常均有用户可读状态和证据路径 | TODO | `contracts.py`、`agent_service.py`、`repair_service.py` |
 | T105 | P1 | 修复候选边界与授权确认 UI | 展示 diff、影响范围、授权人、派生 Manifest；未授权不写修复目录 | PARTIAL | M2 CLI/API 已实现，通用候选选择和确认交互待完善 |

@@ -28,8 +28,9 @@ $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD="1"
 2. 等待约 40–60 秒，查看 Lost、Gained、M012 证据和 Agent 解释。
 3. 在“授权修复”区域填写授权人，点击“授权并复跑”。
 4. 再等待约 40 秒，查看 `REPAIR_VERIFIED`、修复 diff、授权 JSON 和复验结果。
+5. 在任务详情顶部点击“导出 Markdown 报告”或“导出 JSON 证据”，保存可复核验收材料。
 
-控制台也会自动列出 `agent_runs/` 下已有任务，包括已经跑通的真实任务。
+控制台也会自动列出 `agent_runs/` 下已有任务，包括已经跑通的真实任务。服务只接受本机 loopback Host 请求，请勿直接暴露到公网。
 
 ### 方式 B：一条命令跑完 CLI Demo
 
@@ -62,7 +63,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pytest -q tests
 ```
 
-当前版本全量结果：`78 passed`。
+当前版本全量结果：`82 passed`；冻结 Core 发布自检为 65 项，Agent 与发布范围测试由全量测试套件执行。
 
 ## 3. 手动分步命令
 

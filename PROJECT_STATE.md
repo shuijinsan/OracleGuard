@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
 > 最后更新：2026-12-25 全面产品化审计后  
-> 当前阶段：**产品化升级阶段二启动：审计报告/任务台账已建立，Core self-check 范围契约已修复，全量 79 项测试通过；未 push/Release**  
+> 当前阶段：**产品化升级阶段二：审计/自检修复已提交，报告导出与 loopback Host 校验完成，全量 82 项测试通过；未 push/Release**  
 > 分支：`agent-mvp`  
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -138,7 +138,7 @@ gained: M006-M009
 - 审计开始时全量 `78 passed`、`INTEGRITY OK checked 44`，但 `oracle_guard self-check` 因仍要求全量 tests 恰好 65 项而返回 `NOT_VERIFIED`。
 - 已将 Core 发布自检范围固定为 6 个原始测试文件、65 项；Agent 测试由 `pytest -q tests` 全量执行。
 - 更新 `tests/selfcheck_inputs.json` 中 `oracle_guard/selfcheck.py` 哈希，并新增 `tests/test_release_scope.py` 防止范围回退。
-- 修复后：
+- 自检修复后：
 
 ```text
 79 passed in 37.88s
@@ -147,7 +147,14 @@ certificate: assurance/audit_phase2_selfcheck_fixed/certificate.json
 S01: REGRESSION, lost=[M012], gained=[M006-M009], 63.64% -> 90.91%
 ```
 
-- 下一优先级：本地 Web 安全校验、验收报告导出、通用 Manifest/预检闭环、S01 交互矩阵和 Agent 统一工具事件。
+- 随后完成验收报告导出：新增 `report_service.py`，支持 `GET /api/runs/<task_id>/report?format=md|json`，详情页提供 Markdown/JSON 下载入口；报告只读取已持久化证据，不重新判定 Core 结果。
+- 本地 Web 增加 loopback Host 校验，拒绝伪造外部 Host；新增报告与 Host 测试 3 项。
+
+```text
+82 passed in 37.66s
+```
+
+- 下一优先级：通用 Manifest/预检闭环、S01 交互矩阵、结果筛选与 Agent 统一工具事件。
 - 按本人要求不接入 Codex；后续只做通用 CLI、JSON、CI/Hook 等质量门禁接口。
 
 ## 3. 运行命令

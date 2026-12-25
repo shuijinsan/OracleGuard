@@ -12,13 +12,14 @@ import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 from .agent_service import run_diagnosis
 from .contracts import ExecutionBudget, TaskStatus
 from .diagnosis_agent import ProviderConfigurationError
 from .guard_tools import AgentToolError, resolve_within
 from .repair_service import apply_authorized_repair
+from .report_service import report_filename, render_acceptance_report, render_json_report
 
 TASK_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 DEFAULT_MANIFEST = "results/verification_manifests/S01_natural_list.json"
@@ -54,6 +55,7 @@ input[type=text],select,textarea{width:100%;border:1px solid #cfd6e4;border-radi
 textarea{min-height:64px;resize:vertical}.primary{border:0;background:var(--brand);color:#fff;border-radius:10px;padding:10px 14px;font-weight:700}
 .primary:hover{background:var(--brand-dark)}.ghost{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;color:var(--ink)}
 .primary:disabled,.ghost:disabled{opacity:.55;cursor:not-allowed}
+a.ghost{text-decoration:none;display:inline-block}
 .run{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:11px 12px;margin-bottom:9px}
 .run.active{border-color:var(--brand);box-shadow:0 0 0 3px rgba(49,87,255,.12)}
 .run .id{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;font-weight:700}
@@ -145,6 +147,10 @@ function renderDetail(d){const t=d.task||{},g=d.diagnosis||{},score=g.mutation_s
  $("detail").innerHTML=`
  <div class="row"><div><h2 style="border:0;padding:0">${esc(t.task_id)}</h2><div class="hint">${esc(t.request||"未填写维护请求")}</div></div>
  <span class="pill ${statusClass(t.status)}">${esc(t.status)}</span><span class="pill gray">${esc(t.provider)}</span></div>
+ <div class="row" style="margin-top:10px">
+   <a class="ghost" href="/api/runs/${encodeURIComponent(t.task_id)}/report?format=md">导出 Markdown 报告</a>
+   <a class="ghost" href="/api/runs/${encodeURIComponent(t.task_id)}/report?format=json">导出 JSON 证据</a>
+ </div>
  <div class="cards" style="margin-top:14px">${metric("T0 分数",pct(score.t0))}${metric("当前 T1 分数",pct(score.t1))}${metric("Lost",(g.lost||[]).length)}${metric("Gained",(g.gained||[]).length)}</div>
  <div class="row"><span class="pill red">Lost: ${esc((g.lost||[]).join(", ")||"无")}</span><span class="pill green">Gained: ${esc((g.gained||[]).join(", ")||"无")}</span><span class="pill blue">Retained: ${esc((g.retained||[]).join(", ")||"无")}</span></div>
  <div class="section"><h3>Agent 解释</h3><pre class="code">${esc(g.explanation?g.explanation.summary:"诊断尚未生成")}</pre>
@@ -326,6 +332,25 @@ def make_handler(repo: Path):
             self.end_headers()
             self.wfile.write(raw)
 
+        def _send_download(self, filename: str, content: str, content_type: str) -> None:
+            raw = content.encode("utf-8")
+            encoded_name = quote(filename)
+            self.send_response(200)
+            self.send_header("Content-Type", f"{content_type}; charset=utf-8")
+            self.send_header(
+                "Content-Disposition",
+                f"attachment; filename=\"{filename}\"; filename*=UTF-8''{encoded_name}",
+            )
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _check_loopback_host(self) -> None:
+            host = self.headers.get("Host", "")
+            hostname = urlparse("http://" + host).hostname
+            if hostname not in {"127.0.0.1", "localhost", "::1"}:
+                raise HttpError(403, "only loopback Host headers are allowed")
+
         def _body(self) -> dict[str, Any]:
             length = int(self.headers.get("Content-Length") or 0)
             if length <= 0:
@@ -342,13 +367,36 @@ def make_handler(repo: Path):
 
         def do_GET(self) -> None:  # noqa: N802
             try:
-                path = urlparse(self.path).path
+                self._check_loopback_host()
+                parsed = urlparse(self.path)
+                path = parsed.path
                 if path == "/":
                     self._send_html(DASHBOARD_HTML)
                 elif path == "/api/health":
                     self._send_json(200, {"ok": True, "service": "oracle-guard-agent"})
                 elif path == "/api/runs":
                     self._send_json(200, list_runs(repo))
+                elif report_match := re.fullmatch(
+                    r"/api/runs/([A-Za-z0-9_-]+)/report", path
+                ):
+                    report_format = parse_qs(parsed.query).get("format", ["md"])[0]
+                    if report_format not in {"md", "json"}:
+                        raise HttpError(400, "format must be md or json")
+                    task_id = report_match.group(1)
+                    detail = get_run_detail(repo, task_id)
+                    filename = report_filename(task_id, report_format)
+                    if report_format == "json":
+                        self._send_download(
+                            filename,
+                            render_json_report(detail),
+                            "application/json",
+                        )
+                    else:
+                        self._send_download(
+                            filename,
+                            render_acceptance_report(detail),
+                            "text/markdown",
+                        )
                 elif match := re.fullmatch(r"/api/runs/([A-Za-z0-9_-]+)", path):
                     self._send_json(200, get_run_detail(repo, match.group(1)))
                 else:
@@ -360,6 +408,7 @@ def make_handler(repo: Path):
 
         def do_POST(self) -> None:  # noqa: N802
             try:
+                self._check_loopback_host()
                 path = urlparse(self.path).path
                 body = self._body()
                 if path == "/api/diagnose":

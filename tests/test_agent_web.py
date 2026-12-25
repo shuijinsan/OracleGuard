@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import socket
 import threading
 from pathlib import Path
 from urllib.error import HTTPError
@@ -172,3 +173,92 @@ def test_repair_endpoint_returns_verified_result(client, monkeypatch):
     assert status == 200
     assert body["status"] == "REPAIR_VERIFIED"
     assert body["lost"] == []
+
+
+def test_markdown_and_json_report_export(client):
+    base, repo = client
+    task_dir = repo / "agent_runs" / "og_report_1"
+    task_dir.mkdir(parents=True)
+    (task_dir / "task.json").write_text(
+        json.dumps(
+            {
+                "task_id": "og_report_1",
+                "status": "AWAITING_REPAIR_AUTHORIZATION",
+                "core_decision": "REGRESSION",
+                "core_exit_code": 1,
+                "manifest_path": "results/manifest.json",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (task_dir / "diagnosis.json").write_text(
+        json.dumps(
+            {
+                "task_id": "og_report_1",
+                "decision": "REGRESSION",
+                "lost": ["M012"],
+                "gained": ["M006"],
+                "retained": ["M010"],
+                "mutation_score": {"t0": 0.6363636, "t1": 0.9090909},
+                "explanation": {"summary": "M012 的二元列表断言被删除。", "repair_steps": ["恢复参数化用例"]},
+                "evidence": [
+                    {
+                        "mutant_id": "M012",
+                        "t0_status": "KILLED",
+                        "t1_status": "SURVIVED",
+                        "t0_tests": 8,
+                        "t1_tests": 10,
+                        "t0_failures": 2,
+                        "t1_failures": 0,
+                        "t0_failure_evidence": ["AssertionError: 'b and b' == 'a and b'"],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    request = Request(base + "/api/runs/og_report_1/report?format=md")
+    with urlopen(request, timeout=10) as response:
+        markdown = response.read().decode("utf-8")
+        disposition = response.headers.get("Content-Disposition", "")
+        content_type = response.headers.get("Content-Type", "")
+
+    assert response.status == 200
+    assert "text/markdown" in content_type
+    assert "oracleguard-og_report_1-acceptance.md" in disposition
+    assert "OracleGuard 验收报告" in markdown
+    assert "REGRESSION" in markdown
+    assert "M012" in markdown
+    assert "63.6%" in markdown and "90.9%" in markdown
+    assert "恢复参数化用例" in markdown
+
+    status, _, body = _get(base, "/api/runs/og_report_1/report?format=json")
+    assert status == 200
+    assert json.loads(body)["diagnosis"]["lost"] == ["M012"]
+
+
+def test_report_export_rejects_unknown_format(client):
+    base, _ = client
+    request = Request(base + "/api/runs/og_x/report?format=xml")
+    try:
+        urlopen(request, timeout=10)
+        raise AssertionError("expected HTTP 400")
+    except HTTPError as exc:
+        assert exc.code == 400
+        payload = json.loads(exc.read().decode("utf-8"))
+        assert "format" in payload["error"]
+
+
+def test_loopback_host_validation_rejects_foreign_host(client):
+    base, _ = client
+    host, port = base.replace("http://", "").split(":")
+    with socket.create_connection((host, int(port)), timeout=10) as sock:
+        sock.sendall(
+            b"GET /api/health HTTP/1.1\r\n"
+            b"Host: oracleguard.example\r\n"
+            b"Connection: close\r\n\r\n"
+        )
+        raw = sock.recv(4096).decode("utf-8", errors="replace")
+
+    assert "403" in raw.splitlines()[0]
