@@ -226,6 +226,21 @@ async function loadMatrixEvidence(source,id){
   </div>`;
  }catch(err){panel.innerHTML='<div class="evidence-pop">证据读取失败：'+esc(err.message)+"</div>"}
 }
+function failureHtml(d){
+ const t=d.task||{}; if(t.status!=="FAILED"&&!t.error)return "";
+ const logs=d.core_logs||{};
+ const logBlocks=[["超时日志",logs.timeout],["stderr",logs.stderr],["stdout",logs.stdout]]
+  .filter(([,v])=>v&&v.trim())
+  .map(([label,v])=>`<details><summary>${label}</summary><pre class="code">${esc(v)}</pre></details>`).join("");
+ const events=(d.events||[]).slice(-8).reverse().map(e=>`<div><span class="mono">${esc(e.event||e.type||"event")}</span> <span class="hint">${esc(JSON.stringify(e).slice(0,300))}</span></div>`).join("");
+ return `<div class="section round" style="border-color:#fda29b;background:var(--bad-bg)">
+  <h3>执行未完成，需要人工检查</h3>
+  <pre class="code">${esc(t.error||"任务状态为 FAILED，但没有记录具体错误。")}</pre>
+  <p class="hint">证据目录：<span class="mono">${esc(t.task_dir||"")}</span>；Core 输出和事件已保存在任务目录，不会被解释模型改写。</p>
+  ${logBlocks}
+  ${events?`<details><summary>最近事件</summary>${events}</details>`:""}
+ </div>`;
+}
 function renderDetail(d){detailData=d;const t=d.task||{},g=d.diagnosis||{},score=g.mutation_score||{};const canRepair=t.status==="AWAITING_REPAIR_AUTHORIZATION"&&(g.lost||[]).includes("M012");
  $("detail").innerHTML=`
  <div class="row"><div><h2 style="border:0;padding:0">${esc(t.task_id)}</h2><div class="hint">${esc(t.request||"未填写维护请求")}</div></div>
@@ -234,6 +249,7 @@ function renderDetail(d){detailData=d;const t=d.task||{},g=d.diagnosis||{},score
    <a class="ghost" href="/api/runs/${encodeURIComponent(t.task_id)}/report?format=md">导出 Markdown 报告</a>
    <a class="ghost" href="/api/runs/${encodeURIComponent(t.task_id)}/report?format=json">导出 JSON 证据</a>
  </div>
+ ${failureHtml(d)}
  <div class="cards" style="margin-top:14px">${metric("T0 分数",pct(score.t0))}${metric("当前 T1 分数",pct(score.t1))}${metric("Lost",(g.lost||[]).length)}${metric("Gained",(g.gained||[]).length)}</div>
  <div class="row"><span class="pill red">Lost: ${esc((g.lost||[]).join(", ")||"无")}</span><span class="pill green">Gained: ${esc((g.gained||[]).join(", ")||"无")}</span><span class="pill blue">Retained: ${esc((g.retained||[]).join(", ")||"无")}</span></div>
  ${matrixSectionHtml(d)}
@@ -256,7 +272,7 @@ async function preflight(){const btn=$("preflightBtn"),hint=$("preflightHint");b
  }catch(e){hint.style.color="var(--bad)";hint.textContent=e.message}finally{btn.disabled=false}}
 async function diagnose(){const btn=$("diagnoseBtn");btn.disabled=true;$("runHint").textContent="Core 正在真实执行，约 1 分钟…";
  try{const s=await api("/api/diagnose",{method:"POST",body:JSON.stringify({manifest:$("manifest").value,provider:$("provider").value,request:$("request").value})});
- toast("诊断完成："+s.status);currentId=s.task_id;await loadRuns(s.task_id)}catch(e){toast(e.message,false)}finally{btn.disabled=false;$("runHint").textContent=""}}
+ const ok=!["FAILED","NEEDS_HUMAN"].includes(s.status);toast((ok?"诊断完成：":"诊断未完成：")+s.status+(s.error?"；"+s.error:""),ok);currentId=s.task_id;await loadRuns(s.task_id)}catch(e){toast(e.message,false)}finally{btn.disabled=false;$("runHint").textContent=""}}
 async function repairRun(id){const btn=$("repairBtn");btn.disabled=true;btn.textContent="复跑中，请稍候…";
  try{const r=await api(`/api/runs/${encodeURIComponent(id)}/repair`,{method:"POST",body:JSON.stringify({authorized_by:$("authBy").value,authorization_note:$("authNote").value,authorize:true})});
  toast("修复复验完成："+r.status);await loadRuns(id)}catch(e){toast(e.message,false);btn.disabled=false;btn.textContent="授权并复跑"}}
@@ -278,6 +294,11 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 def _read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+def _read_log_tail(path: Path, limit: int = 12_000) -> str:
+    text = _read_text(path)
+    return text[-limit:] if len(text) > limit else text
 
 
 def _runs_root(repo: Path) -> Path:
@@ -354,6 +375,11 @@ def get_run_detail(repo: Path, task_id: str) -> dict[str, Any]:
         "summary_markdown": _read_text(task_dir / "summary.md"),
         "rounds": _rounds(task_dir),
         "events": events,
+        "core_logs": {
+            "stdout": _read_log_tail(task_dir / "verify.stdout.log"),
+            "stderr": _read_log_tail(task_dir / "verify.stderr.log"),
+            "timeout": _read_log_tail(task_dir / "verify.timeout.log"),
+        },
         "matrices": task_matrices(repo, task_dir),
     }
 

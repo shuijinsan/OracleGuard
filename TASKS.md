@@ -32,7 +32,7 @@
 | T101 | P0 | 本地 Web 增加 loopback Host 校验；可选 token 留待公网部署前 | 非允许 Host 被拒；本机正常流程通过；补测试 | PARTIAL | 已完成 Host 校验：`web.py`、`test_loopback_host_validation_rejects_foreign_host`；token 未实现 |
 | T102 | P0 | 报告导出 API/按钮 | 可导出 JSON/Markdown 验收报告，内容来自真实任务目录 | DONE | `report_service.py`、`GET /api/runs/<id>/report?format=md|json`、详情页按钮、3 项测试 |
 | T103 | P0 | 通用 Manifest 校验与预检入口 | UI 可输入本地 Manifest，先展示路径/哈希/样本错误，再允许执行 | PARTIAL | 已复用 `verify_verification_manifest()` 新增 `POST /api/preflight` 和“校验输入完整性”按钮；S01 真实校验 30 项、11 个样本通过，新增 2 项接口测试。基准/T0 可运行性预检待补 |
-| T104 | P1 | 任务取消/超时/异常状态落盘 | 取消、Core 非零退出、超时、坏 XML、完整性异常均有用户可读状态和证据路径 | TODO | `contracts.py`、`agent_service.py`、`repair_service.py` |
+| T104 | P1 | 任务取消/超时/异常状态落盘 | 取消、Core 非零退出、超时、坏 XML、完整性异常均有用户可读状态和证据路径 | PARTIAL | 诊断阶段已处理缺失/损坏 `verify_result.json` 与 verify 超时：任务 `FAILED`、写入 `verify_failed`/`verify_timeout` 事件，Web 展示错误、日志和事件；新增 3 项测试。任务取消、修复轮超时和坏 XML 专项提示待补 |
 | T105 | P1 | 修复候选边界与授权确认 UI | 展示 diff、影响范围、授权人、派生 Manifest；未授权不写修复目录 | PARTIAL | M2 CLI/API 已实现，通用候选选择和确认交互待完善 |
 | T106 | P1 | 增加打包与命令入口 | 干净虚拟环境可 `pip install -e .`，提供 `oracleguard` 命令或明确文档 | TODO | 新增 `pyproject.toml` |
 | T107 | P1 | 增加 GitHub Actions CI | 推送/PR 自动运行全量测试和 Core self-check；不执行发布 | TODO | `.github/workflows/ci.yml` |

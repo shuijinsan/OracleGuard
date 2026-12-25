@@ -23,6 +23,7 @@ from .guard_tools import (
     render_repair_markdown,
     resolve_within,
     run_oracle_verify,
+    VerifyTimeoutError,
 )
 from .storage import append_event, ensure_dir, save_state, write_json
 
@@ -139,7 +140,19 @@ def run_diagnosis(
 
         if result is None:
             state.status = TaskStatus.FAILED
-            state.error = "OracleGuard verify finished without verify_result.json"
+            state.error = envelope.get("result_error") or (
+                "OracleGuard verify finished without a readable verify_result.json"
+            )
+            append_event(
+                events_path,
+                "verify_failed",
+                {
+                    "exit_code": state.core_exit_code,
+                    "error": state.error,
+                    "stdout_log_path": envelope.get("stdout_log_path"),
+                    "stderr_log_path": envelope.get("stderr_log_path"),
+                },
+            )
             save_state(state)
             return state
 
@@ -204,9 +217,17 @@ def run_diagnosis(
         save_state(state)
         return state
 
+    except VerifyTimeoutError as exc:
+        state.status = TaskStatus.FAILED
+        state.error = str(exc)[:1000]
+        append_event(events_path, "verify_timeout", {"error": state.error})
+        save_state(state)
+        return state
+
     except Exception as exc:
         state.status = TaskStatus.FAILED
         state.error = f"{type(exc).__name__}: {str(exc)[:1000]}"
+        append_event(events_path, "task_failed", {"error": state.error})
         save_state(state)
         raise
 

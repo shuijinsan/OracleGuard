@@ -86,6 +86,10 @@ def run_oracle_verify(
         str(out_dir),
     ]
 
+    stdout_log = out_dir.parent / "verify.stdout.log"
+    stderr_log = out_dir.parent / "verify.stderr.log"
+    timeout_log = out_dir.parent / "verify.timeout.log"
+
     try:
         proc = subprocess.run(
             cmd,
@@ -105,25 +109,34 @@ def run_oracle_verify(
             stdout = stdout.decode("utf-8", "replace")
         if isinstance(stderr, bytes):
             stderr = stderr.decode("utf-8", "replace")
-        (out_dir.parent / "verify.timeout.log").write_text(
+        timeout_log.write_text(
             f"timeout after {timeout_s}s\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}",
             encoding="utf-8",
         )
-        raise VerifyTimeoutError(f"oracle_guard verify timed out after {timeout_s}s") from exc
+        raise VerifyTimeoutError(
+            f"oracle_guard verify timed out after {timeout_s}s; log: {timeout_log}"
+        ) from exc
 
-    (out_dir.parent / "verify.stdout.log").write_text(proc.stdout, encoding="utf-8")
-    (out_dir.parent / "verify.stderr.log").write_text(proc.stderr, encoding="utf-8")
+    stdout_log.write_text(proc.stdout, encoding="utf-8")
+    stderr_log.write_text(proc.stderr, encoding="utf-8")
 
     result_path = out_dir / "verify_result.json"
     result: dict[str, Any] | None = None
+    result_error: str | None = None
     if result_path.is_file():
-        result = json.loads(result_path.read_text(encoding="utf-8"))
+        try:
+            result = json.loads(result_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            result_error = f"verify_result.json unreadable: {type(exc).__name__}: {exc}"
 
     return {
         "exit_code": proc.returncode,
         "run_dir": str(out_dir),
         "result_path": str(result_path) if result_path.is_file() else None,
         "result": result,
+        "result_error": result_error,
+        "stdout_log_path": str(stdout_log),
+        "stderr_log_path": str(stderr_log),
         "stdout_tail": _truncate(proc.stdout[-4000:]),
         "stderr_tail": _truncate(proc.stderr[-4000:]),
     }

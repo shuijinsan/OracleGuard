@@ -95,6 +95,39 @@ def test_run_detail_reads_diagnosis_and_rounds(client):
     assert data["rounds"][0]["diff"] == "+ restored case"
 
 
+def test_failed_run_detail_returns_error_logs_and_events(client):
+    base, repo = client
+    task_dir = repo / "agent_runs" / "og_failed_1"
+    task_dir.mkdir(parents=True)
+    (task_dir / "task.json").write_text(
+        json.dumps(
+            {
+                "task_id": "og_failed_1",
+                "status": "FAILED",
+                "error": "verify_result.json unreadable: JSONDecodeError",
+                "repo_root": str(repo),
+                "manifest_path": "manifest.json",
+                "task_dir": str(task_dir),
+                "events_path": str(task_dir / "events.jsonl"),
+            }
+        ),
+        encoding="utf-8",
+    )
+    (task_dir / "verify.stderr.log").write_text("pytest crashed\n", encoding="utf-8")
+    (task_dir / "events.jsonl").write_text(
+        json.dumps({"type": "verify_failed", "data": {"error": "bad json"}}) + "\n",
+        encoding="utf-8",
+    )
+
+    status, _, body = _get(base, "/api/runs/og_failed_1")
+    assert status == 200
+    data = json.loads(body)
+    assert data["task"]["status"] == "FAILED"
+    assert "JSONDecodeError" in data["task"]["error"]
+    assert "pytest crashed" in data["core_logs"]["stderr"]
+    assert data["events"][0]["type"] == "verify_failed"
+
+
 def test_diagnose_endpoint_calls_service(client, monkeypatch):
     base, repo = client
 

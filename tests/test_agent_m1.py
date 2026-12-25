@@ -102,6 +102,53 @@ def test_diagnosis_service_creates_audit_files(tmp_path: Path, monkeypatch):
     assert "不得修改冻结变异集" in repair_text
 
 
+def test_diagnosis_persists_unreadable_verify_result_as_failed(tmp_path: Path, monkeypatch):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text("{}", encoding="utf-8")
+
+    def fake_verify(*, repo_root, manifest_path, run_dir, timeout_s):
+        Path(run_dir).mkdir(parents=True, exist_ok=True)
+        return {
+            "exit_code": 2,
+            "run_dir": str(run_dir),
+            "result": None,
+            "result_error": "verify_result.json unreadable: JSONDecodeError",
+            "stderr_log_path": str(Path(run_dir).parent / "verify.stderr.log"),
+        }
+
+    monkeypatch.setattr(agent_service, "run_oracle_verify", fake_verify)
+    state = agent_service.run_diagnosis(
+        repo_root=tmp_path,
+        manifest_path=manifest,
+        provider=ModelProvider.DETERMINISTIC,
+    )
+
+    assert state.status == TaskStatus.FAILED
+    assert "JSONDecodeError" in state.error
+    events = [json.loads(line) for line in Path(state.events_path).read_text().splitlines()]
+    assert any(event.get("type") == "verify_failed" for event in events)
+
+
+def test_diagnosis_persists_timeout_as_failed(tmp_path: Path, monkeypatch):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text("{}", encoding="utf-8")
+
+    def timeout_verify(**kwargs):
+        raise agent_service.VerifyTimeoutError("timed out after 1s")
+
+    monkeypatch.setattr(agent_service, "run_oracle_verify", timeout_verify)
+    state = agent_service.run_diagnosis(
+        repo_root=tmp_path,
+        manifest_path=manifest,
+        provider=ModelProvider.DETERMINISTIC,
+    )
+
+    assert state.status == TaskStatus.FAILED
+    assert "timed out" in state.error
+    events = [json.loads(line) for line in Path(state.events_path).read_text().splitlines()]
+    assert any(event.get("type") == "verify_timeout" for event in events)
+
+
 class FakeDeepSeekClient:
     def __init__(self, run_dir: Path):
         self.run_dir = run_dir
