@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
 > 最后更新：2026-12-25 全面产品化审计后  
-> 当前阶段：**产品化升级阶段二/三推进中：S01 交互矩阵、M012 证据卡、报告导出、Manifest 预检、失败/不可判定证据页已完成，全量 95 项测试通过；未 push/Release**  
+> 当前阶段：**产品化升级阶段二/三推进中：S01 交互矩阵、M012 证据卡、报告导出、Manifest 静态/运行预检、失败/不可判定证据页已完成，全量 99 项测试通过；未 push/Release**  
 > 分支：`agent-mvp`  
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -155,13 +155,14 @@ S01: REGRESSION, lost=[M012], gained=[M006-M009], 63.64% -> 90.91%
 - 补齐诊断异常闭环：损坏/缺失的 `verify_result.json` 和 verify 超时会将任务置为 `FAILED` 并写入 `verify_failed`/`verify_timeout` 事件；任务详情展示错误原因、stdout/stderr/timeout 日志和最近事件，新增 3 项回归测试。
 - 授权修复轮采用同一失败闭环：超时或不可读复验结果会写入该轮 `repair_result.json`、`repair_summary.md` 和 `repair_failed` 事件，`RepairResult.error` 与轮次日志可通过 API/页面查看，新增 2 项回归测试。
 - 补齐“不可判定”证据链：Core 逐项结果新增 `junit_error`；Agent 适配层在缺少 `verify_result.json` 时回退读取基线预检/完整性 `run_manifest.json`；Web 展示预检状态、完整性 failures、无效/缺失样本和 XML 解析错误，修复轮保留 `reason/excluded`，新增 4 项测试。
+- 新增快速运行预检：`oracle_guard/preflight.py` 复用 Core `run_suite`，先验 Manifest 再在未变异基线上运行 T0/T1；提供 CLI `preflight-manifest`、`POST /api/runtime-preflight` 和页面“基线试跑”按钮。真实 S01：T0 8 tests、T1 10 tests 均通过，新增 4 项测试。
 
 ```text
-95 passed in 42.93s
+99 passed in 42.14s
 INTEGRITY OK checked 44
 ```
 
-- 下一优先级：任务取消与失败轮恢复、基准/T0 可运行性预检按钮、通用验收工作台表单、结果表格排序和 Agent 统一工具事件。
+- 下一优先级：任务取消与失败轮恢复、通用验收工作台文件表单、实时进度、结果表格排序和 Agent 统一工具事件。
 - 按本人要求不接入 Codex；后续只做通用 CLI、JSON、CI/Hook 等质量门禁接口。
 
 ## 3. 运行命令

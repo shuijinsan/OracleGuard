@@ -218,6 +218,27 @@ def test_preflight_endpoint_reports_integrity(client, monkeypatch):
     assert body["detail"]["expected_mutant_ids"] == 11
 
 
+def test_runtime_preflight_endpoint(client, monkeypatch):
+    base, repo = client
+    manifest = repo / "manifest.json"
+    manifest.write_text("{}", encoding="utf-8")
+
+    def fake_runtime_preflight(path, root, timeout_s=60):
+        return {
+            "ok": True,
+            "stage": "runtime",
+            "checked": 30,
+            "checks": {"t0": {"tests": 8}, "t1": {"tests": 10}},
+        }
+
+    monkeypatch.setattr(web, "runtime_preflight", fake_runtime_preflight)
+    status, body = _post(base, "/api/runtime-preflight", {"manifest": "manifest.json"})
+
+    assert status == 200
+    assert body["ok"] is True
+    assert body["checks"]["t1"]["tests"] == 10
+
+
 def test_preflight_missing_manifest_returns_400(client):
     base, _ = client
     status, body = _post(base, "/api/preflight", {"manifest": "missing.json"})

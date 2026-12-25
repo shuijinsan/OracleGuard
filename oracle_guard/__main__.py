@@ -31,6 +31,10 @@ def main() -> None:
     cp = sub.add_parser("check-manifest", help="verify a versioned verification manifest")
     cp.add_argument("manifest")
 
+    rp = sub.add_parser("preflight-manifest", help="verify bindings and run T0/T1 on the unmutated baseline")
+    rp.add_argument("manifest")
+    rp.add_argument("--timeout", type=int, default=60)
+
     from .verify_cmd import add_parser as add_verify_parser
     add_verify_parser(sub)
     from .adaptive_cmd import add_parser as add_adaptive_parser
@@ -90,6 +94,11 @@ def main() -> None:
         for f in r.failures:
             print("  FAIL:", f)
         sys.exit(0 if r.ok else 2)
+    elif args.cmd == "preflight-manifest":
+        from .preflight import runtime_preflight
+        r = runtime_preflight(Path(args.manifest).resolve(), ROOT, timeout_s=args.timeout)
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        sys.exit(0 if r.get("ok") else 2)
     elif args.cmd == "verify":
         from .verify_cmd import verify
         sys.exit(verify(args))

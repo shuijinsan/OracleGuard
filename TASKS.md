@@ -31,7 +31,7 @@
 |---|---|---|---|---|---|
 | T101 | P0 | 本地 Web 增加 loopback Host 校验；可选 token 留待公网部署前 | 非允许 Host 被拒；本机正常流程通过；补测试 | PARTIAL | 已完成 Host 校验：`web.py`、`test_loopback_host_validation_rejects_foreign_host`；token 未实现 |
 | T102 | P0 | 报告导出 API/按钮 | 可导出 JSON/Markdown 验收报告，内容来自真实任务目录 | DONE | `report_service.py`、`GET /api/runs/<id>/report?format=md|json`、详情页按钮、3 项测试 |
-| T103 | P0 | 通用 Manifest 校验与预检入口 | UI 可输入本地 Manifest，先展示路径/哈希/样本错误，再允许执行 | PARTIAL | 已复用 `verify_verification_manifest()` 新增 `POST /api/preflight` 和“校验输入完整性”按钮；S01 真实校验 30 项、11 个样本通过，新增 2 项接口测试。基准/T0 可运行性预检待补 |
+| T103 | P0 | 通用 Manifest 校验与预检入口 | UI 可输入本地 Manifest，先展示路径/哈希/样本错误，再允许执行 | DONE | 静态校验：`POST /api/preflight`、`oracle_guard check-manifest`，S01 为 30 项/11 样本；运行预检：`oracle_guard preflight-manifest`、`POST /api/runtime-preflight` 和“基线试跑”按钮，在未变异基线上真实运行 T0/T1。完整 `verify` 仍会再次 fail-closed，新增 6 项测试 |
 | T104 | P1 | 任务取消/超时/异常状态落盘 | 取消、Core 非零退出、超时、坏 XML、完整性异常均有用户可读状态和证据路径 | PARTIAL | 已覆盖：诊断/修复超时、结果 JSON 损坏、基线预检 `run_manifest.json` 回退、完整性失败、坏 JUnit XML 的 `junit_error`、excluded/missing 明细和 Web 提示；累计新增 9 项 Agent/Web 回归测试，全量 95 项通过。任务取消和失败轮重试/恢复待补 |
 | T105 | P1 | 修复候选边界与授权确认 UI | 展示 diff、影响范围、授权人、派生 Manifest；未授权不写修复目录 | PARTIAL | M2 CLI/API 已实现，通用候选选择和确认交互待完善 |
 | T106 | P1 | 增加打包与命令入口 | 干净虚拟环境可 `pip install -e .`，提供 `oracleguard` 命令或明确文档 | TODO | 新增 `pyproject.toml` |
@@ -45,7 +45,7 @@
 | T202 | P1 | S01 11 样本交互矩阵 | 用颜色/图标区分持续检出、新增、丢失、存活、异常；可点击查看证据；支持筛选/搜索和修复轮次切换 | DONE | `matrix_service.py`、`web.py`、`tests/test_agent_web.py`；真实任务 `og_20261225T103416Z` 初始 LOST=1/GAINED=4/RETAINED=6，修复轮 RETAINED=7 |
 | T203 | P1 | M012 通俗详情卡 | 展示输入、正确行为、错误行为、T0/T1 结果、断言和判定依据 | DONE | 矩阵卡片展开显示 `witness_input`、`expected_original`、`expected_mutant` 和 pytest 证据 |
 | T204 | P1 | 验收结果五层页面 | 结论→指标→逐项结果→技术证据→后续操作；支持筛选/搜索/排序 | TODO | 结果详情路由/组件 |
-| T205 | P1 | 工作台表单与状态页 | 项目、基准、T0/T1、样本集、高级配置、校验反馈、执行进度、空/错/超时状态 | PARTIAL | 已有 Manifest/请求/模型选择、运行提示、错误 Toast 和完整性校验反馈；通用文件表单、实时进度和完整超时/空态待补 |
+| T205 | P1 | 工作台表单与状态页 | 项目、基准、T0/T1、样本集、高级配置、校验反馈、执行进度、空/错/超时状态 | PARTIAL | 已有 Manifest/请求/模型选择、哈希校验、T0/T1 基线试跑、运行提示、错误 Toast、失败/不可判定详情；通用文件选择表单、实时进度和完整空态待补 |
 | T206 | P2 | 响应式与可访问性走查 | 375/768/1440px 无关键阻断；键盘可达、标签完整、对比度达标 | TODO | 浏览器截图和问题清单 |
 | T207 | P1 | Playwright/浏览器 E2E | 首页→示例→M012→诊断→授权修复→复验→导出报告可自动化或有脚本/记录 | TODO | `tests/e2e/` 或 `docs/audit/browser-e2e.md` |
 
