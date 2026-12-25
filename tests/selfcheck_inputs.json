@@ -10,7 +10,7 @@
   "oracle_guard/risk_diff.py": "86dd47f9d8025c55c93d30c18c846c740d74dec718bd27e72ad696861cff196a",
   "oracle_guard/runner.py": "b91981f2f2bdbcbd86233b73fcbb3d6a7b995d47cea7eec164fea6cb18d73f01",
   "oracle_guard/search.py": "8a2b6c4bdbfa9317eb213696e9c330959aa52eebd7facd02ebf54e6f8599cd01",
-  "oracle_guard/selfcheck.py": "e4ba53518341bc2f1b66f16e9cf51b42d17aa5cb6bb4dc7f4833442cf9bc61cb",
+  "oracle_guard/selfcheck.py": "5cc01019bc7166227a354117875f65b7f0d75e3915eba5ce30b9a6ea216ffbd0",
   "oracle_guard/validation.py": "86b0a5b636645a6db58815e54bda303ccf9f3eefd0393434c159bc042b265f35",
   "oracle_guard/verify_cmd.py": "62e78c3d55f6561c871352ef706e9fd910755a8d48b9360009848d9463de74a2",
   "results/verification_manifests/S01_natural_list.json": "76d01a1cf72a0a9a151e1b25dcbb961da45e4ef1b7cf3aff40d2608c9ba14c1a",

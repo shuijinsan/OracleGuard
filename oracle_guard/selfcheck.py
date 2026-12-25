@@ -10,6 +10,18 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "results/verification_manifests/S01_natural_list.json"
 
+# v3.3 release certificate scope. Agent MVP tests are intentionally separate:
+# `pytest -q tests` runs both the 65 frozen core cases and Agent product tests.
+CORE_TEST_FILES = [
+    "tests/test_adaptive_v3.py",
+    "tests/test_assurance.py",
+    "tests/test_audit_v32.py",
+    "tests/test_compare.py",
+    "tests/test_mutants.py",
+    "tests/test_p0_v3.py",
+]
+EXPECTED_CORE_TEST_COUNT = 65
+
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -95,16 +107,26 @@ def selfcheck(out):
         bindings = read(ROOT/"tests/selfcheck_inputs.json")
         for path, digest in bindings.items():
             require(sha(ROOT/path) == digest, f"release input changed: {path}")
-        require(run("tests",["-m","pytest","-q","tests","--junitxml",str(out/"tests.xml")]) == 0,
-                "regression suite failed")
+        require(run("tests",["-m","pytest","-q",*CORE_TEST_FILES,"--junitxml",str(out/"tests.xml")]) == 0,
+                "frozen core regression suite failed")
         tests = ET.parse(out/"tests.xml").findall(".//testcase")
-        require(len(tests) == 65 and all(t.find("skipped") is None for t in tests),
+        require(len(tests) == EXPECTED_CORE_TEST_COUNT and all(t.find("skipped") is None for t in tests),
                 "release test collection or execution incomplete")
         require(run("integrity",["-m","oracle_guard","check"]) == 0,"integrity failed")
         code = run("verify",["-m","oracle_guard","verify","--manifest",str(MANIFEST),"--out",str(out/"S01")])
         computed = verify_evidence(out/"S01",code)
-        result = dict(status="VERIFIED", claims=["regression suite","fixed input integrity","S01 evidence agreement"],
-                      S01=computed, cross_project_generalization="NOT_VERIFIED")
+        result = dict(
+            status="VERIFIED",
+            claims=["frozen core regression suite", "fixed input integrity", "S01 evidence agreement"],
+            test_scope={
+                "core_test_files": CORE_TEST_FILES,
+                "core_test_count": EXPECTED_CORE_TEST_COUNT,
+                "agent_tests": "tests/test_agent_m1.py, tests/test_agent_m2.py, tests/test_agent_web.py",
+                "full_suite_command": "python -m pytest -q tests",
+            },
+            S01=computed,
+            cross_project_generalization="NOT_VERIFIED",
+        )
     except (ValueError, KeyError, OSError, ET.ParseError) as exc:
         result = dict(status="NOT_VERIFIED", reason=str(exc))
     (out/"certificate.json").write_text(json.dumps(result,indent=2),encoding="utf-8")

@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-25 晚  
-> 当前阶段：**可本地展示的 Agent Demo v0.3：CLI 一键闭环、浏览器控制台、双击脚本、78 项测试均已完成；未 push/Release**  
+> 最后更新：2026-12-25 全面产品化审计后  
+> 当前阶段：**产品化升级阶段二启动：审计报告/任务台账已建立，Core self-check 范围契约已修复，全量 79 项测试通过；未 push/Release**  
 > 分支：`agent-mvp`  
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -131,6 +131,25 @@ gained: M006-M009
 .\.venv\Scripts\python.exe -m oracle_guard.agent demo --authorize-repair
 ```
 
+## 2.1 全面产品化审计增量
+
+- 审计报告：`PROJECT_AUDIT.md`。
+- 任务台账：`TASKS.md`。
+- 审计开始时全量 `78 passed`、`INTEGRITY OK checked 44`，但 `oracle_guard self-check` 因仍要求全量 tests 恰好 65 项而返回 `NOT_VERIFIED`。
+- 已将 Core 发布自检范围固定为 6 个原始测试文件、65 项；Agent 测试由 `pytest -q tests` 全量执行。
+- 更新 `tests/selfcheck_inputs.json` 中 `oracle_guard/selfcheck.py` 哈希，并新增 `tests/test_release_scope.py` 防止范围回退。
+- 修复后：
+
+```text
+79 passed in 37.88s
+self-check: VERIFIED
+certificate: assurance/audit_phase2_selfcheck_fixed/certificate.json
+S01: REGRESSION, lost=[M012], gained=[M006-M009], 63.64% -> 90.91%
+```
+
+- 下一优先级：本地 Web 安全校验、验收报告导出、通用 Manifest/预检闭环、S01 交互矩阵和 Agent 统一工具事件。
+- 按本人要求不接入 Codex；后续只做通用 CLI、JSON、CI/Hook 等质量门禁接口。
+
 ## 3. 运行命令
 
 ```powershell
@@ -192,7 +211,7 @@ M2 不直接改写原 T1，不更新冻结变异集、expected IDs、P 或 T0；
 ## 6. 发布前仍未完成
 
 - Agent Eval A–G 数据集与 Manual/Workflow/Agent 对照实验。
-- Codex Skill/MCP/Hook 或 GitHub Actions 真实集成。
+- 通用 CLI/JSON/MCP/Hook 或 GitHub Actions 质量门禁集成；不接入 Codex。
 - 中英文 README 总入口、架构图、PRD、技术设计、安全边界、CHANGELOG、面试问答。
 - GitHub Push、Release 和公开仓库敏感信息扫描；发布需本人单独授权。
 
