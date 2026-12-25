@@ -70,6 +70,39 @@ def test_terminology_endpoint_exposes_business_labels(client):
     assert terms["decision"]["REGRESSION"] == "发现质量退化"
 
 
+def test_manifest_list_reports_versioned_configs(client):
+    base, repo = client
+    folder = repo / "results" / "verification_manifests"
+    folder.mkdir(parents=True)
+    (folder / "S01_demo.json").write_text(
+        json.dumps(
+            {
+                "function": "natural_list",
+                "expected_mutant_ids": ["M001", "M002"],
+                "tests": {"t0": "t0.py", "t1": "t1.py"},
+                "note": "demo",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    status, _, body = _get(base, "/api/manifests")
+
+    assert status == 200
+    manifests = json.loads(body)["manifests"]
+    assert manifests == [
+        {
+            "path": "results/verification_manifests/S01_demo.json",
+            "name": "S01_demo",
+            "function": "natural_list",
+            "expected_count": 2,
+            "has_t0": True,
+            "has_t1": True,
+            "note": "demo",
+        }
+    ]
+
+
 def test_run_detail_reads_diagnosis_and_rounds(client):
     base, repo = client
     task_dir = repo / "agent_runs" / "og_demo_1"

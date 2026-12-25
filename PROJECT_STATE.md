@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
 > 最后更新：2026-12-25 UX 专项整改  
-> 当前阶段：**本地可演示 RC + UX 专项：五入口业务化首页、一分钟 S01 教学、一键预检/验收、六层结果、通俗样本详情、授权修复对比、真实事件时间线和响应式页面已落地；全量 101 项测试通过，本机 Edge E2E 17/17 通过；未 push/Release/公网部署**  
+> 当前阶段：**本地可演示 RC + UX 专项：五入口业务化首页、一分钟 S01 教学、一键预检/验收、六层结果、通俗样本详情、授权修复对比、真实事件时间线和响应式页面已落地；全量 102 项测试通过，本机 Edge E2E 17/17 通过；未 push/Release/公网部署**  
 > 分支：`agent-mvp`  
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -20,8 +20,9 @@
 - 术语模块：`oracle_guard/agent/terminology.py`、`GET /api/terminology`、`docs/agent/UI_TERMINOLOGY.md`。
 - 审计记录：`UX_AUDIT.md` 逐项记录首次理解、状态竞争、异步令牌、重复 DOM、结论分层、空证据、ARIA 和响应式整改。
 - 浏览器验证：`e2e/ux_walkthrough.py` 使用本机 Edge 执行真实点击；报告 `docs/agent/UX_E2E_REPORT.md`，截图目录 `docs/agent/screenshots/`。
-- 最新完整浏览器任务：`og_20261225T141256Z`。一键流程完成配置完整性、运行预检、Core 验收、M012 证据查看、授权修复和同范围复验；修复后 `REPAIR_VERIFIED`，第 1 轮 Lost 为空。
-- 自动化结果：`pytest -q tests` 共 101 项通过；E2E 17/17 通过且无业务控制台错误。
+- 最新完整浏览器任务：`og_20261225T142554Z`。一键流程完成配置完整性、运行预检、Core 验收、M012 证据查看、授权修复和同范围复验；修复后 `REPAIR_VERIFIED`，第 1 轮 Lost 为空。
+- 自动化结果：`pytest -q tests` 共 102 项通过；E2E 17/17 通过且无业务控制台错误。
+- 增量能力：`/api/manifests` 配置候选、规则/AI 解释与 Token 用量、修复前后 T0/T1 分数和 Retained 对比。
 - 后续边界：通用文件选择、实时进度、任务取消/重试、AI 自动修复补丁、跨浏览器 CI E2E 仍在 `TASKS.md` 跟踪。
 
 ## 2. 已验证基线与 M1 结果

@@ -125,6 +125,8 @@ details.disclosure>summary{cursor:pointer;font-weight:750}
 .pstep.done{color:var(--ok)}.pstep.done .dot{background:var(--ok-bg);color:var(--ok)}
 .pstep.fail{color:var(--bad)}.pstep.fail .dot{background:var(--bad-bg);color:var(--bad)}
 .checkrow{display:flex;gap:9px;align-items:flex-start;margin:10px 0}
+.ai-explain{margin-top:12px;border:1px solid var(--line);border-left:4px solid var(--brand);background:#f8faff;border-radius:12px;padding:13px 15px}
+.ai-explain ol{margin:7px 0 0;padding-left:20px}.ai-explain li{margin:4px 0}
 .checkrow input{margin-top:4px;width:17px;height:17px}
 .doclist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:11px}
 .doclist .doc{border:1px solid var(--line);border-radius:13px;padding:13px;background:#fff}
@@ -231,8 +233,9 @@ details.disclosure>summary{cursor:pointer;font-weight:750}
     <div class="card" style="align-self:start">
       <h2>创建质量验收任务</h2>
       <label class="fld" for="manifestInput">验收配置文件（Manifest）</label>
-      <input class="txt" id="manifestInput" type="text" value="results/verification_manifests/S01_natural_list.json" />
-      <p class="hint">示例：内置 S01 配置 <code>results/verification_manifests/S01_natural_list.json</code>，绑定基准程序、修改前后测试与冻结错误样本。</p>
+      <input class="txt" id="manifestInput" type="text" list="manifestOptions" value="results/verification_manifests/S01_natural_list.json" placeholder="选择或填写仓库内相对路径" />
+      <datalist id="manifestOptions"></datalist>
+      <p class="hint" id="manifestHint">内置 S01 配置绑定基准程序、修改前后测试与冻结错误样本；也可填写其他已版本化配置的仓库相对路径。</p>
       <label class="fld" for="providerSel">结果分析方式</label>
       <select id="providerSel">
         <option value="deterministic">本地规则分析（零 Token）</option>
@@ -425,6 +428,20 @@ function conclusionHtml(d){
  }
  return html;
 }
+function explanationHtml(d){
+ const x=d.diagnosis?.explanation;if(!x)return "";
+ const u=x.usage||{};
+ const isAI=x.provider==="deepseek";
+ const source=isAI?"AI 智能分析解释":"本地规则分析解释";
+ const model=isAI?`模型 ${esc(x.model||u.model||"")} · ${esc(x.model_status||"")} · ${u.total_tokens??0} tokens`:"确定性规则 · 0 Token";
+ const steps=Array.isArray(x.repair_steps)?x.repair_steps.filter(Boolean):[];
+ return `<div class="ai-explain"><h4>结果解释与修复建议</h4>
+  <p>${esc(x.summary||"")}</p>
+  ${x.likely_cause?`<p class="hint"><b>可能原因：</b>${esc(x.likely_cause)}</p>`:""}
+  ${steps.length?`<ol>${steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol>`:""}
+  <p class="hint" style="margin-bottom:0">${source}；${model}。Core 判定与样本证据为最终验收依据。</p>
+ </div>`;
+}
 function metricsHtml(d){
  const g=d.diagnosis||{},c=d.core_result||{},m0=(d.matrices||[])[0]||{};
  const score=g.mutation_score||c.mutation_score||m0.mutation_score||{};
@@ -550,14 +567,19 @@ function repairHtml(d){
 }
 function roundHtml(r){
  const x=r.result||{};const logs=r.logs||{};
+ const initialScore=detailData.diagnosis?.mutation_score||detailData.core_result?.mutation_score||{};
+ const repairedScore=x.mutation_score||{};
  const logBlocks=[["超时日志",logs.timeout],["错误输出 stderr",logs.stderr],["标准输出 stdout",logs.stdout]].filter(([,v])=>v&&v.trim())
   .map(([label,v])=>`<details class="disclosure"><summary>${label}</summary><pre class="code">${esc(v)}</pre><button class="btn sm" onclick="copyText(this.previousElementSibling.textContent)">复制日志</button></details>`).join("");
  return `<div class="disclosure" open style="margin-top:10px"><summary>第 ${esc(r.round)} 轮 · <span class="pill ${toneRepair(x.status)}">${esc(T("task_status",x.status)||x.status||"")}</span>
    <span class="pill ${x.core_exit_code===0?"green":"red"}">Core 退出码 ${esc(x.core_exit_code??"—")}</span></summary>
   <table class="compare"><thead><tr><th>指标</th><th>初始验收</th><th>第 ${esc(r.round)} 轮复验</th></tr></thead><tbody>
+   <tr><td>修改前检出率 T0</td><td>${esc(pct(initialScore.t0))}</td><td>${esc(pct(repairedScore.t0??initialScore.t0))}</td></tr>
+   <tr><td>修改后检出率 T1</td><td>${esc(pct(initialScore.t1))}</td><td>${esc(pct(repairedScore.t1))}</td></tr>
    <tr><td>验收结论</td><td>${esc(T("decision",detailData.core_result?.decision)||detailData.core_result?.decision||"—")}</td><td>${esc(T("decision",x.core_decision)||x.core_decision||"—")}</td></tr>
-   <tr><td>丢失 Lost</td><td>${esc((detailData.diagnosis?.lost||[]).join(", ")||"—")}</td><td>${esc((x.lost||[]).join(", ")||"—")}</td></tr>
+   <tr><td>丢失 Lost</td><td>${esc((detailData.diagnosis?.lost||[]).join(", ")||"—")}</td><td>${esc((x.lost||[]).join(", ")||"空")}</td></tr>
    <tr><td>新增 Gained</td><td>${esc((detailData.diagnosis?.gained||[]).length)}</td><td>${esc((x.gained||[]).length)}</td></tr>
+   <tr><td>保留 Retained</td><td>${esc((detailData.diagnosis?.retained||[]).length)}</td><td>${esc((x.retained||[]).length)}</td></tr>
   </tbody></table>
   ${x.error?`<pre class="code">${esc(x.error)}</pre>`:""}
   ${r.summary?`<pre class="code">${esc(r.summary)}</pre>`:""}
@@ -600,7 +622,7 @@ function renderDetailInto(container,compact){
  if(!container||!detailData)return;
  container.innerHTML=`<h2>${compact?"任务详情":"验收结果"} <span class="pill ${toneTask(detailData.task?.status)}">${esc(T("task_status",detailData.task?.status)||detailData.task?.status||"")}</span></h2>
   <p class="hint">${esc(detailData.task?.request||"本次按默认修改目标执行")}</p>
-  <div class="layer"><div class="layer-h"><span class="idx">1</span><h3>业务结论</h3></div>${conclusionHtml(detailData)}</div>
+  <div class="layer"><div class="layer-h"><span class="idx">1</span><h3>业务结论</h3></div>${conclusionHtml(detailData)}${explanationHtml(detailData)}</div>
   ${timelineHtml(detailData)}
   <div class="layer"><div class="layer-h"><span class="idx">2</span><h3>核心指标</h3></div>${metricsHtml(detailData)}</div>
   <div id="matrixMount">${matrixSectionHtml()}</div>
@@ -668,6 +690,18 @@ function startTutorial(){[1,2,3,4].forEach(i=>$("tstep"+i)?.classList.remove("ac
 const VIEWS=["home","quick","verify","runs","about"];
 function routeFromHash(){const h=(location.hash||"#home").slice(1).split("?")[0];return VIEWS.includes(h)?h:"home"}
 window.addEventListener("hashchange",()=>showView(routeFromHash(),{fromHash:true}));
+async function loadManifests(){
+ try{
+  const data=await api("/api/manifests");const ms=data.manifests||[];
+  const list=$("manifestOptions");if(!list)return;
+  list.innerHTML=ms.map(m=>`<option value="${esc(m.path)}">${esc(m.function||m.name)} · ${m.expected_count} 个样本</option>`).join("");
+  const input=$("manifestInput"),hint=$("manifestHint");
+  const update=()=>{const m=ms.find(x=>x.path===input.value.trim());
+   if(m&&hint)hint.textContent=`${m.function||m.name}：${m.expected_count} 个冻结样本，T0/T1 绑定${m.has_t0&&m.has_t1?"完整":"待核对"}。${m.note||""}`;
+  };
+  input.addEventListener("change",update);update();
+ }catch(e){/* 手动路径仍可使用 */}
+}
 document.querySelector(".navtabs").addEventListener("keydown",e=>{
  const tabs=[...document.querySelectorAll(".navtabs [role=tab]")];
  const i=tabs.indexOf(document.activeElement);
@@ -681,7 +715,7 @@ document.querySelector(".navtabs").addEventListener("keydown",e=>{
  e.preventDefault();tabs[j].focus();tabs[j].click();
 });
 (async function init(){
- loadTerms();
+ loadTerms();loadManifests();
  try{
   await loadRuns();
   const params=new URLSearchParams(location.search);

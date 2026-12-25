@@ -2,7 +2,7 @@
 
 更新时间：2026-12-25  
 当前分支：`agent-mvp`  
-当前基线：全量 **101 项测试通过**；UX 专项完成本机 Edge 真实浏览器 E2E **17/17 通过**；`oracle_guard check` 为 `INTEGRITY OK checked 44`；Core `self-check` 为 `VERIFIED`（冻结 Core 65 项）。
+当前基线：全量 **102 项测试通过**；UX 专项完成本机 Edge 真实浏览器 E2E **17/17 通过**；`oracle_guard check` 为 `INTEGRITY OK checked 44`；Core `self-check` 为 `VERIFIED`（冻结 Core 65 项）。
 
 状态约定：`DONE` 有命令/文件/测试证据；`DOING` 正在执行；`PARTIAL` 主路径已完成但仍有明确缺口；`TODO` 已确认待做；`BLOCKED` 依赖授权、密钥、外部环境或用户决策。
 
@@ -49,7 +49,7 @@
 | T206 | P1 | 响应式与可访问性走查 | DONE | 375/768/1440 截图、键盘 Tab 方向键、ARIA、label、焦点样式、日志复制；见 `docs/agent/UX_E2E_REPORT.md` |
 | T207 | P1 | 浏览器 E2E 与截图 | DONE | `e2e/ux_walkthrough.py` + 本机 Edge：完整真实任务 `og_20261225T140546Z` 验收/授权修复/复验，17/17 通过 |
 | T208 | P1 | 统一中文术语映射 | DONE | `terminology.py`、`/api/terminology`、`docs/agent/UI_TERMINOLOGY.md`；后端状态码保持兼容 |
-| T209 | P2 | 通用 Manifest 文件选择向导 | TODO | 当前填写仓库相对路径；后续接入项目浏览、文件上传/选择与任意授权仓库 |
+| T209 | P2 | Manifest 选择与通用文件向导 | PARTIAL | 已提供 `/api/manifests`、版本化配置下拉候选和手动相对路径；跨项目浏览、文件上传与任意授权仓库待后续 |
 | T210 | P2 | AI 修复建议与自动补丁 | TODO | 当前修复仅使用人工预置 S01 候选；AI 生成与自动生成来源仅保留术语，接入后再展示 |
 
 ## 阶段四：Agent 能力与协作接口

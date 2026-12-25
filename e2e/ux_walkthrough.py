@@ -153,9 +153,11 @@ def main() -> int:
                 page.wait_for_selector("#runsDetail .verdict", timeout=15000)
                 page.wait_for_timeout(800)
                 detail = text(page, "#runsDetail")
-                six_layers = all(s in detail for s in ["业务结论", "核心指标", "具体问题", "专业证据", "报告与后续行动"])
+                required_text = ["业务结论", "核心指标", "具体问题", "专业证据", "报告与后续行动", "结果解释与修复建议", "修改后检出率 T1"]
+                missing = [s for s in required_text if s not in detail]
                 repaired = "复验通过" in detail or "未观察到" in detail
-                record("C 技术人员验收", "六层结果与修复后业务结论", six_layers and repaired, f"task={target}; layers={six_layers}", shot(page, "06-repaired-six-layers"))
+                score_compare = "100.0%" in detail
+                record("C 技术人员验收", "六层结果、AI/规则解释与修复分数对比", not missing and repaired and score_compare, f"task={target}; missing={missing}; score_compare={score_compare}", shot(page, "06-repaired-six-layers"))
                 duplicate_ids = page.evaluate(
                     """() => {const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);
                        return [...new Set(ids.filter((id,i)=>id && ids.indexOf(id)!==i))];}"""
@@ -193,7 +195,8 @@ def main() -> int:
                     timeout=60_000,
                 )
                 hint = text(page, "#formHint")
-                record("C 技术人员验收", "高级完整性检查可独立执行", "通过" in hint, hint, shot(page, "08-advanced-preflight"))
+                option_count = page.locator("#manifestOptions option").count()
+                record("C 技术人员验收", "配置选择与高级完整性检查", "通过" in hint and option_count >= 1, f"{hint}; manifest_options={option_count}", shot(page, "08-advanced-preflight"))
             except Exception as exc:
                 record("C 技术人员验收", "高级完整性检查", False, repr(exc))
 

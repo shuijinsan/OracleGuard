@@ -50,14 +50,15 @@
 - 新版单页模块：`oracle_guard/agent/dashboard_html.py`；`web.py` 只负责路由与 API，首页仍为 `GET /`。
 - 术语单一来源：`oracle_guard/agent/terminology.py` 与 `GET /api/terminology`；映射表见 `docs/agent/UI_TERMINOLOGY.md`。
 - 浏览器走查：`e2e/ux_walkthrough.py` 调用本机 Microsoft Edge + Playwright，完整执行“一键完整性检查 → 基线试跑 → 真实验收 → M012 筛选/搜索/证据 → 授权修复 → 同范围复验 → 报告下载”。
-- 最新完整浏览器任务：`og_20261225T141256Z`，初始结论 `REGRESSION`、丢失 `M012`；授权修复后状态 `REPAIR_VERIFIED`，第 1 轮丢失集合为空。
+- 最新完整浏览器任务：`og_20261225T142554Z`，初始结论 `REGRESSION`、丢失 `M012`；授权修复后状态 `REPAIR_VERIFIED`，第 1 轮丢失集合为空。
 - E2E 结果：17/17 项通过，浏览器控制台无业务脚本错误；报告 `docs/agent/UX_E2E_REPORT.md`，结构化结果 `docs/agent/ux_e2e_result.json`，桌面/平板/手机截图位于 `docs/agent/screenshots/`。
-- 自动化回归：`pytest -q tests` 共 101 项通过，其中包含术语接口与既有 Web API 契约测试。
+- 自动化回归：`pytest -q tests` 共 102 项通过，其中包含术语接口、Manifest 列表接口与既有 Web API 契约测试。
+- 增强闭环：新增 `GET /api/manifests` 与验收配置下拉候选；业务结论下展示规则/AI 解释、可能原因、修复步骤和 Token 用量；修复轮对比补充 T0/T1 检出率与 Retained 数量。
 - 本轮额外修复：已修复任务的业务结论改为“初始退化已修复并完成同范围复验”，避免继续用初始 Lost 显示红色未处理告警；任务切换使用 `detailToken`，证据请求使用 `evidenceToken`；非活动详情面板重置，避免重复 DOM ID 与隐藏面板截获操作；轮次 Tab 仅重绘当前矩阵区。
 
 ## 仍在后续版本（P2）
 
-- 通用项目/Manifest 可视化文件选择向导与任意仓库配置。
+- 通用项目选择、Manifest 可视化浏览/上传与任意授权仓库配置；当前已支持本仓库版本化 Manifest 下拉候选和手动相对路径。
 - 任务取消、失败轮重试、断点恢复与实时 SSE 进度。
 - AI 生成修复建议、自动补丁的真实后端；当前只接入人工预置 S01 候选。
 - 跨浏览器与 CI 定时 E2E；本轮为 Windows + 本机 Edge 的内部启发式评估和模拟用户任务验证，不代表真实用户访谈或线上使用数据。

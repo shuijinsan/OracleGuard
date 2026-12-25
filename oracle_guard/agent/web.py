@@ -161,6 +161,33 @@ def list_runs(repo: Path) -> list[dict[str, Any]]:
     return sorted(summaries, key=lambda x: x.get("task_id", ""), reverse=True)
 
 
+def list_manifests(repo: Path) -> list[dict[str, Any]]:
+    """List versioned verification manifests available in this repository."""
+    root = repo / "results" / "verification_manifests"
+    if not root.is_dir():
+        return []
+    items: list[dict[str, Any]] = []
+    for path in sorted(root.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            data = {}
+        ids = data.get("expected_mutant_ids") or []
+        tests = data.get("tests") or {}
+        items.append(
+            {
+                "path": str(path.relative_to(repo)).replace("\\", "/"),
+                "name": path.stem,
+                "function": data.get("function") or "",
+                "expected_count": len(ids) if isinstance(ids, list) else 0,
+                "has_t0": bool(tests.get("t0")),
+                "has_t1": bool(tests.get("t1")),
+                "note": data.get("note") or "",
+            }
+        )
+    return items
+
+
 def preflight(repo: Path, body: dict[str, Any]) -> dict[str, Any]:
     manifest = resolve_within(repo, str(body.get("manifest") or DEFAULT_MANIFEST))
     if not manifest.is_file():
@@ -287,6 +314,8 @@ def make_handler(repo: Path):
                     self._send_json(200, terminology_payload())
                 elif path == "/api/runs":
                     self._send_json(200, list_runs(repo))
+                elif path == "/api/manifests":
+                    self._send_json(200, {"manifests": list_manifests(repo)})
                 elif report_match := re.fullmatch(
                     r"/api/runs/([A-Za-z0-9_-]+)/report", path
                 ):
