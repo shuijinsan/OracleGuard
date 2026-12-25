@@ -121,7 +121,10 @@ def selfcheck(out):
             test_scope={
                 "core_test_files": CORE_TEST_FILES,
                 "core_test_count": EXPECTED_CORE_TEST_COUNT,
-                "agent_tests": "tests/test_agent_m1.py, tests/test_agent_m2.py, tests/test_agent_web.py",
+                "non_core_tests": (
+                    "Agent M1/M2/Web, runtime preflight, release scope and eval manifest tests; "
+                    "the full suite command runs every currently collected test."
+                ),
                 "full_suite_command": "python -m pytest -q tests",
             },
             S01=computed,

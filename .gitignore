@@ -22,3 +22,6 @@ work/
 *.log
 *.nupkg
 ~$*
+build/
+dist/
+*.egg-info/

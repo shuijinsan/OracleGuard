@@ -1,0 +1,37 @@
+name: OracleGuard CI
+
+on:
+  push:
+    branches: [main, agent-mvp]
+  pull_request:
+
+jobs:
+  test-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+      PYTHONPATH: ${{ github.workspace }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+
+      - name: Verify frozen input integrity
+        run: python -m oracle_guard check
+
+      - name: Run full test suite
+        run: python -m pytest -q tests
+
+      - name: Run Core release self-check
+        run: python -m oracle_guard self-check --out assurance/ci-self-check

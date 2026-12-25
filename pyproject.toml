@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "oracleguard"
+version = "3.4.0rc1"
+description = "Deterministic mutation-test acceptance core with a local auditable AI delivery-review agent"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "OracleGuard Contributors" }]
+dependencies = [
+  "pytest==8.3.4",
+  "coverage==7.6.10",
+  "matplotlib==3.10.0",
+  "python-docx==1.1.2",
+  "pydantic==2.10.4",
+  "anthropic==0.40.0",
+  "requests==2.32.3",
+]
+
+[project.scripts]
+oracleguard = "oracle_guard.__main__:main"
+oracleguard-agent = "oracle_guard.agent.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["oracle_guard*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
