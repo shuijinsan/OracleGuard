@@ -23,6 +23,9 @@ class TaskStatus(str, Enum):
     VERIFYING = "VERIFYING"
     ANALYZING_EVIDENCE = "ANALYZING_EVIDENCE"
     AWAITING_REPAIR_AUTHORIZATION = "AWAITING_REPAIR_AUTHORIZATION"
+    REPAIR_RUNNING = "REPAIR_RUNNING"
+    REPAIR_VERIFIED = "REPAIR_VERIFIED"
+    REPAIR_BUDGET_EXHAUSTED = "REPAIR_BUDGET_EXHAUSTED"
     COMPLETED = "COMPLETED"
     NEEDS_HUMAN = "NEEDS_HUMAN"
     FAILED = "FAILED"
@@ -126,6 +129,8 @@ class TaskState(BaseModel):
     model_usage: ModelUsage = Field(default_factory=ModelUsage)
     core_exit_code: int | None = None
     core_decision: str | None = None
+    repair_round: int = 0
+    last_repair_dir: str | None = None
     error: str | None = None
     created_utc: str = Field(default_factory=utc_now)
     updated_utc: str = Field(default_factory=utc_now)

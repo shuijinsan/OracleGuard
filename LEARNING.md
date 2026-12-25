@@ -145,3 +145,69 @@ DeepSeek 不直接执行本地函数。它只返回“想调用的工具名和 J
 3. 为什么 M1 停在“等待修复授权”，而不是直接让模型修改 T1 后复跑？
 
 当前状态：M1 代码和测试由助手实现，71 项测试通过；本人已在本机配置 Key 并真实运行两次 DeepSeek Tool Calling（`deepseek-flash`，均为 2 次调用、约 3.2k tokens），但尚未独立编码或闭卷复述，不记为独立 PASS。
+
+---
+
+## 阶段 3：M2 授权修复、派生 manifest 与同范围复验
+
+### 1. 这一阶段解决的问题
+
+M1 只能停在“建议修复”。M2 要回答：
+
+> 在不允许模型篡改考场、变异体和及格规则的前提下，如何把一个修复候选纳入可审计流程，并用同一可信基准重新验收？
+
+关键区分是：**T1 是被修复的候选对象，所以它的文件内容和哈希必然变化；P、T0、M、expected IDs 和依赖绑定不能变。**
+
+### 2. 一次修复闭环的数据流
+
+```text
+已有 task.json + diagnosis.json + 原始 manifest
+  → 校验任务状态、修复轮次和授权参数
+  → 复制完整修复候选到 repairs/round_n/candidate_test.py
+  → 生成原 T1 与候选 T1 的 unified diff
+  → 写 authorization.json
+  → 深拷贝原始 manifest，仅替换 tests.t1 路径/哈希并追加 repair_lineage
+  → 调用 oracle_guard verify --manifest repair_manifest.json
+  → 写 repair_result.json / repair_summary.md
+  → 更新 task.json 状态和 events.jsonl
+```
+
+### 3. 为什么不直接改原 T1
+
+直接修改 `fixtures/stress/...` 会破坏原始 manifest 的 T1 哈希，也会污染“回归发生时的候选版本”。把修复版本复制到任务目录后：
+
+- 原始 REGRESSION 证据仍可复现；
+- 每一轮修复都有独立目录和 diff；
+- 派生 manifest 能说明“我从哪个父 manifest、哪一版 T1 修复而来”；
+- 后续接入 Codex 时，模型只能产出候选补丁，不能直接覆盖冻结证据。
+
+### 4. 真实 S01 修复逻辑
+
+原 T1 删除了两个二元列表参数用例：
+
+```python
+(['one', 'two'], 'one and two')
+([1, 'two'], '1 and two')
+```
+
+M012 只由这类二元场景杀死，因此 T1 总分提高到 90.9% 仍出现 Lost。修复候选恢复这两个用例，同时保留 M006–M009 对应的新增三元/特殊输入场景。
+
+真实复跑结果：
+
+```text
+MS: 63.6% -> 100.0%
+Lost: []
+M012: T0 KILLED -> repaired T1 KILLED
+Gained: M006-M009 保留
+Decision: NO_OBSERVED_REGRESSION
+```
+
+### 5. 面试追问
+
+1. 修复后 T1 哈希变了，为什么还能叫“同一范围复验”？哪些字段必须不变？
+2. `repair.diff`、`authorization.json` 和 `repair_manifest.json` 分别解决什么审计问题？
+3. 为什么修复轮次需要预算？超过预算后为什么应转人工而不是继续让模型试？
+4. 如果业务确认某个旧行为就是要删除，M2 的“恢复测试”为什么不适用？正确流程应新增什么审批和版本血缘？
+5. 本地授权文件能否防止伪造授权？要做成团队产品还缺哪些身份、权限和不可篡改审计能力？
+
+当前状态：M2 代码、受控修复候选、测试和真实 S01 复验由助手执行；全量 `73 passed`。本人发出“先继续吧”作为本轮本地授权，但尚未独立实现 M2 或闭卷回答上述问题，不记为编码 PASS。

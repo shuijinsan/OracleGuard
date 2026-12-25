@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
 > 最后更新：2026-12-25 晚  
-> 当前阶段：**M1 只读诊断闭环已跑通并完成 DeepSeek 真实联调；等待确认进入 M2 授权修复复验**  
+> 当前阶段：**M2 授权修复副本、派生 manifest 与同范围复验闭环已跑通；下一步可接入补丁/Codex 或合法删除审批**  
 > 分支：`agent-mvp`  
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -65,6 +65,37 @@ DeepSeek 已完成真实联调：
 
 显式选择 `--provider deepseek` 且无 Key 时返回配置错误；模型运行时异常会降级为确定性解释且不改变 Core 判定。首次真实模型输出为英文，已补充中文输出约束（后续运行生效）。
 
+### Agent M2
+
+新增授权修复与复验能力：
+
+- `repair_service.py`：授权校验、修复轮次预算、候选测试复制、统一 diff、授权记录、派生 manifest、Core 复跑和修复结果落盘。
+- `cli.py repair`：`python -m oracle_guard.agent repair` 入口。
+- `fixtures/repairs/S01_M012_repaired_candidate.py`：S01 受控修复候选，恢复两个二元列表参数用例并保留 M006–M009 新增场景。
+- `tests/test_agent_m2.py`：授权记录、派生 manifest、未授权拒绝等 2 项测试。
+
+全量测试：
+
+```text
+73 passed in 35.60s
+```
+
+真实修复任务：`og_20261225T091546Z` 第 1 轮。
+
+```text
+status: REPAIR_VERIFIED
+core_decision: NO_OBSERVED_REGRESSION
+core_exit_code: 0
+mutation_score: T0 63.6% -> repaired T1 100.0%
+lost: []
+retained includes: M012
+gained: M006-M009
+```
+
+产物目录：`agent_runs/og_20261225T091546Z/repairs/round_1/`，包含 `candidate_test.py`、`repair.diff`、`authorization.json`、`repair_manifest.json`、`repair_result.json`、`repair_summary.md` 和 Core 原始 `verify/`。
+
+派生 manifest 保持 baseline、T0、mutants、expected IDs 与依赖绑定不变；只有被授权修复的 T1 候选路径和 SHA-256 更新，并通过 `repair_lineage` 记录父 manifest、原 T1 哈希和修复轮次。这里的“同范围”指同一 P/T0/冻结变异集/expected IDs，不要求修复后的 T1 字节哈希不变。
+
 ## 3. 运行命令
 
 ```powershell
@@ -83,6 +114,13 @@ $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"
   --manifest results\verification_manifests\S01_natural_list.json `
   --provider deepseek
 
+# M2：对已有诊断任务应用完整修复候选并复跑
+.\.venv\Scripts\python.exe -m oracle_guard.agent repair `
+  --task-dir agent_runs\<task_id> `
+  --repaired-file fixtures\repairs\S01_M012_repaired_candidate.py `
+  --authorized-by local-user `
+  --authorize-repair
+
 # 测试
 .\.venv\Scripts\python.exe -m pytest -q tests
 ```
@@ -97,20 +135,23 @@ CREATED
  -> VERIFYING
  -> ANALYZING_EVIDENCE
  -> COMPLETED                         # exit 0 / NO_OBSERVED_REGRESSION
- | AWAITING_REPAIR_AUTHORIZATION      # exit 1 / REGRESSION（M1 只生成工单）
+ | AWAITING_REPAIR_AUTHORIZATION      # exit 1 / REGRESSION
+ -> REPAIR_RUNNING                    # M2 显式授权后复制候选并复跑
+ -> REPAIR_VERIFIED                   # 修复后无 Lost
+ | AWAITING_REPAIR_AUTHORIZATION      # 仍有 Lost 且还有修复轮次
+ | REPAIR_BUDGET_EXHAUSTED            # 超过最大修复轮次
  | NEEDS_HUMAN                        # exit 2 / INCONCLUSIVE / 契约问题
  | FAILED                             # 超时、缺结果、IO/配置异常
 ```
 
-M1 不自动改代码、不自动修复、不更新冻结变异集。
+M2 不直接改写原 T1，不更新冻结变异集、expected IDs、P 或 T0；授权记录是本地审计凭证，不等同于身份认证或密码学审批。
 
-## 5. 下一步 M2 候选
+## 5. 下一步 M3 候选
 
-1. 修复授权记录：允许修改的测试文件、任务 ID、Lost IDs、轮数和授权来源。
-2. 授权补丁应用或交给 Codex 修复，并在同一 manifest/冻结范围复验。
-3. 合法业务删除审批：保留原 REGRESSION 证据，批准后生成新版本 manifest/验证范围。
-4. 增加任务恢复命令：按 `task_id` 读取 `task.json/events.jsonl` 继续。
-5. 若本人提供 DeepSeek Key，先做一次真实 API 联调并记录模型版本、Token、延迟和失败案例。
+1. 从完整候选文件升级为受控 unified diff/补丁应用，并把 Codex exec 作为修复 worker 接入。
+2. 合法业务删除审批：保留原 REGRESSION 证据，批准契约变更后生成新版本 manifest/验证范围。
+3. 增加任务恢复命令：按 `task_id` 读取 `task.json/events.jsonl` 继续。
+4. 积累 Agent Eval A–G 案例，比较 Manual、固定 Workflow 与 Agent 的修复成功率、轮次、Token 和误改冻结锚点次数。
 
 ## 6. 发布前仍未完成
 
