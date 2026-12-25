@@ -21,6 +21,7 @@ from .guard_tools import AgentToolError, resolve_within
 from .matrix_service import get_matrix_evidence, task_matrices
 from .repair_service import apply_authorized_repair
 from .report_service import report_filename, render_acceptance_report, render_json_report
+from ..integrity import verify_verification_manifest
 
 TASK_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 DEFAULT_MANIFEST = "results/verification_manifests/S01_natural_list.json"
@@ -118,7 +119,12 @@ pre.code{background:#0d1426;color:#dbe6ff;padding:13px;border-radius:12px;overfl
         <select id="provider"><option value="deterministic">离线规则（零 Token）</option><option value="deepseek">DeepSeek（需本机 .env）</option></select>
         <label>维护请求（可选）</label>
         <textarea id="request" placeholder="例如：优化列表展示后，确认原有测试检出能力没有丢失。"></textarea>
-        <div class="row" style="margin-top:12px"><button class="primary" id="diagnoseBtn">运行诊断</button><span id="runHint" class="hint"></span></div>
+        <div class="row" style="margin-top:12px">
+          <button class="primary" id="diagnoseBtn">运行诊断</button>
+          <button class="ghost" id="preflightBtn">校验输入完整性</button>
+          <span id="runHint" class="hint"></span>
+        </div>
+        <div id="preflightHint" class="hint" style="margin-top:8px"></div>
       </div>
     </section>
     <section class="panel">
@@ -243,13 +249,18 @@ function renderDetail(d){detailData=d;const t=d.task||{},g=d.diagnosis||{},score
  ${d.repair_task_markdown?`<div class="section"><h3>修复工单</h3><pre class="code">${esc(d.repair_task_markdown)}</pre></div>`:""}`;
  renderMatrixGrid();
 }
+async function preflight(){const btn=$("preflightBtn"),hint=$("preflightHint");btn.disabled=true;hint.style.color="var(--muted)";hint.textContent="正在校验路径、哈希和冻结样本…";
+ try{const r=await api("/api/preflight",{method:"POST",body:JSON.stringify({manifest:$("manifest").value})});
+  if(r.ok){hint.style.color="var(--ok)";hint.textContent=`校验通过：已检查 ${r.checked} 项，样本数 ${r.detail?.expected_mutant_ids??"-"}。可以运行验收。`}
+  else{hint.style.color="var(--bad)";hint.textContent="校验失败："+(r.failures||[]).slice(0,3).join("；")}
+ }catch(e){hint.style.color="var(--bad)";hint.textContent=e.message}finally{btn.disabled=false}}
 async function diagnose(){const btn=$("diagnoseBtn");btn.disabled=true;$("runHint").textContent="Core 正在真实执行，约 1 分钟…";
  try{const s=await api("/api/diagnose",{method:"POST",body:JSON.stringify({manifest:$("manifest").value,provider:$("provider").value,request:$("request").value})});
  toast("诊断完成："+s.status);currentId=s.task_id;await loadRuns(s.task_id)}catch(e){toast(e.message,false)}finally{btn.disabled=false;$("runHint").textContent=""}}
 async function repairRun(id){const btn=$("repairBtn");btn.disabled=true;btn.textContent="复跑中，请稍候…";
  try{const r=await api(`/api/runs/${encodeURIComponent(id)}/repair`,{method:"POST",body:JSON.stringify({authorized_by:$("authBy").value,authorization_note:$("authNote").value,authorize:true})});
  toast("修复复验完成："+r.status);await loadRuns(id)}catch(e){toast(e.message,false);btn.disabled=false;btn.textContent="授权并复跑"}}
-$("diagnoseBtn").onclick=diagnose;loadRuns().catch(e=>toast(e.message,false));
+$("diagnoseBtn").onclick=diagnose;$("preflightBtn").onclick=preflight;loadRuns().catch(e=>toast(e.message,false));
 </script>
 </body></html>
 """
@@ -353,6 +364,20 @@ def list_runs(repo: Path) -> list[dict[str, Any]]:
         return []
     summaries = [item for path in root.iterdir() if path.is_dir() and (item := _run_summary(path))]
     return sorted(summaries, key=lambda x: x.get("task_id", ""), reverse=True)
+
+
+def preflight(repo: Path, body: dict[str, Any]) -> dict[str, Any]:
+    manifest = resolve_within(repo, str(body.get("manifest") or DEFAULT_MANIFEST))
+    if not manifest.is_file():
+        raise AgentToolError(f"manifest not found: {manifest}")
+    report = verify_verification_manifest(manifest, repo)
+    return {
+        "ok": report.ok,
+        "checked": report.checked,
+        "failures": report.failures,
+        "detail": report.detail,
+        "manifest": str(manifest),
+    }
 
 
 def diagnose(repo: Path, body: dict[str, Any]) -> dict[str, Any]:
@@ -505,6 +530,8 @@ def make_handler(repo: Path):
                 body = self._body()
                 if path == "/api/diagnose":
                     self._send_json(200, diagnose(repo, body))
+                elif path == "/api/preflight":
+                    self._send_json(200, preflight(repo, body))
                 elif match := re.fullmatch(r"/api/runs/([A-Za-z0-9_-]+)/repair", path):
                     self._send_json(200, repair(repo, match.group(1), body))
                 else:

@@ -124,6 +124,33 @@ def test_diagnose_endpoint_calls_service(client, monkeypatch):
     assert body["status"] == "AWAITING_REPAIR_AUTHORIZATION"
 
 
+def test_preflight_endpoint_reports_integrity(client, monkeypatch):
+    base, repo = client
+    manifest = repo / "manifest.json"
+    manifest.write_text(json.dumps({"schema_version": "og.verify.v1"}), encoding="utf-8")
+
+    class FakeReport:
+        ok = True
+        checked = 44
+        failures = []
+        detail = {"expected_mutant_ids": 11}
+
+    monkeypatch.setattr(web, "verify_verification_manifest", lambda path, root: FakeReport())
+    status, body = _post(base, "/api/preflight", {"manifest": "manifest.json"})
+
+    assert status == 200
+    assert body["ok"] is True
+    assert body["checked"] == 44
+    assert body["detail"]["expected_mutant_ids"] == 11
+
+
+def test_preflight_missing_manifest_returns_400(client):
+    base, _ = client
+    status, body = _post(base, "/api/preflight", {"manifest": "missing.json"})
+    assert status == 400
+    assert "not found" in body["error"]
+
+
 def test_repair_endpoint_requires_authorization(client, monkeypatch):
     base, repo = client
     task_dir = repo / "agent_runs" / "og_repair"
