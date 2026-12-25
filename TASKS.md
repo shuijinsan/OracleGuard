@@ -2,7 +2,7 @@
 
 更新时间：2026-12-25  
 当前分支：`agent-mvp`  
-当前基线：全量 **100 项测试通过**；`oracle_guard check` 为 `INTEGRITY OK checked 44`；Core `self-check` 为 `VERIFIED`（冻结 Core 65 项）。
+当前基线：全量 **101 项测试通过**；UX 专项完成本机 Edge 真实浏览器 E2E **17/17 通过**；`oracle_guard check` 为 `INTEGRITY OK checked 44`；Core `self-check` 为 `VERIFIED`（冻结 Core 65 项）。
 
 状态约定：`DONE` 有命令/文件/测试证据；`DOING` 正在执行；`PARTIAL` 主路径已完成但仍有明确缺口；`TODO` 已确认待做；`BLOCKED` 依赖授权、密钥、外部环境或用户决策。
 
@@ -41,13 +41,16 @@
 
 | ID | 优先级 | 任务 | 状态 | 证据/位置 |
 |---|---|---|---|---|
-| T201 | P1 | 多页面信息架构重构 | TODO | 当前仍为功能完整的单页控制台；目标 IA 见 `PRODUCT_DESIGN.md` |
+| T201 | P1 | 五入口信息架构与业务化首页 | DONE | `dashboard_html.py`：首页/快速体验/质量验收/任务记录/原理与评估，Hash 路由与深链；见 `PRODUCT_DESIGN.md`、`UX_AUDIT.md` |
 | T202 | P1 | S01 多轮交互矩阵 | DONE | `matrix_service.py`、Web API/UI、`test_agent_web.py` |
-| T203 | P1 | M012 通俗证据卡 | DONE | witness、期望/错误行为、T0/T1 断言和逐项证据 |
-| T204 | P1 | 五层结果详情页 | PARTIAL | 结论、指标、矩阵、技术证据和操作区已在单页呈现；独立层级、表格排序和完整信息架构未完成 |
-| T205 | P1 | 工作台表单、状态页、错误/空态 | PARTIAL | 默认 Manifest、模型选择、静态/运行预检、失败和不可判定面板已完成；通用文件选择、实时进度未完成 |
-| T206 | P2 | 响应式与可访问性走查 | TODO | 尚无系统截图、键盘/ARIA/对比度走查记录 |
-| T207 | P1 | 浏览器 E2E 与截图 | PARTIAL | 真实 HTTP 服务 + API/HTML 测试覆盖主路径；Playwright/视觉截图 E2E 未完成 |
+| T203 | P1 | M012 通俗证据卡 | DONE | 业务名称、触发输入、正确/错误行为、影响、建议、来源与折叠技术断言 |
+| T204 | P1 | 六层结果详情页 | DONE | 业务结论、核心指标、问题样本、修复方案、专业证据、报告行动；修复后结论与初始退化分层展示 |
+| T205 | P1 | 首次体验与统一预检编排 | DONE | 一键执行完整性检查→基线试跑→真实验收；高级预检保留；通用文件选择、实时 SSE 仍为 TODO |
+| T206 | P1 | 响应式与可访问性走查 | DONE | 375/768/1440 截图、键盘 Tab 方向键、ARIA、label、焦点样式、日志复制；见 `docs/agent/UX_E2E_REPORT.md` |
+| T207 | P1 | 浏览器 E2E 与截图 | DONE | `e2e/ux_walkthrough.py` + 本机 Edge：完整真实任务 `og_20261225T140546Z` 验收/授权修复/复验，17/17 通过 |
+| T208 | P1 | 统一中文术语映射 | DONE | `terminology.py`、`/api/terminology`、`docs/agent/UI_TERMINOLOGY.md`；后端状态码保持兼容 |
+| T209 | P2 | 通用 Manifest 文件选择向导 | TODO | 当前填写仓库相对路径；后续接入项目浏览、文件上传/选择与任意授权仓库 |
+| T210 | P2 | AI 修复建议与自动补丁 | TODO | 当前修复仅使用人工预置 S01 候选；AI 生成与自动生成来源仅保留术语，接入后再展示 |
 
 ## 阶段四：Agent 能力与协作接口
 

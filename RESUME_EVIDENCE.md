@@ -6,7 +6,8 @@
 
 | 求职能力 | 可展示产物 | 代码/命令证据 | 可讲的真实结果 |
 |---|---|---|---|
-| AI 产品/技术产品设计 | PRD、产品说明、验收清单、任务台账 | `PRODUCT.md`、`PRD.md`、`ACCEPTANCE_CRITERIA.md`、`TASKS.md` | 将“测试分数上升但检出丢失”的技术问题包装成可演示的验收工作台 |
+| AI 产品/技术产品设计 | PRD、产品说明、验收清单、任务台账、UX 审计 | `PRODUCT.md`、`PRD.md`、`ACCEPTANCE_CRITERIA.md`、`TASKS.md`、`UX_AUDIT.md` | 将“测试分数上升但检出丢失”的技术问题包装成业务结论优先的五入口验收台 |
+| UX 审计与前端质量 | 术语映射、一分钟教学、六层结果、E2E 报告和响应式截图 | `docs/agent/UI_TERMINOLOGY.md`、`e2e/ux_walkthrough.py`、`docs/agent/UX_E2E_REPORT.md`、`docs/agent/screenshots/` | 用真实 Edge 流程验证一键预检、验收、M012 证据、授权修复和复验；E2E 17/17，全量测试 101 项通过 |
 | LLM Agent 工作流 | 诊断状态机、Tool Calling、降级、授权修复 | `oracle_guard/agent/agent_service.py`、`diagnosis_agent.py`、`repair_service.py` | DeepSeek 真实任务 2 calls；离线模式零 Token 可跑；修复必须显式授权 |
 | AI Eval/质量评估 | 离线场景集、Bad Case、Core 判定、测试矩阵 | `eval/agent_eval_cases.json`、`AI_EVALUATION.md`、`tests/` | 全量 pytest 通过；S01 11 个变异样本；不把覆盖率/总分当唯一指标 |
 | 测试平台/质量工程 | 变异测试、JUnit 证据、预检、self-check、CI | `runner.py`、`compare.py`、`preflight.py`、`selfcheck.py`、`.github/workflows/ci.yml` | `INTEGRITY OK checked 44`；Core 65 项发布自检与全量测试范围分离 |
@@ -23,6 +24,14 @@
 - 效率、用户量和 offer 相关表述以真实统计为准，当前项目提供的是可运行代码、测试与任务证据。
 - ShippingCalc 的 17→14、100% 覆盖和 34 次复核按“归档实验/外部样本”标注。
 - `95%` 在本项目中的含义是预定义内部训练覆盖目标。
+
+## 2.5 UX 专项补充证据（2026-12-25）
+
+- **问题定义**：以 HR、非技术 PM、AI 产品经理和开发四类使用者为对象，把技术控制台重构为“业务结论 → 指标 → 问题样本 → 修复授权 → 技术证据 → 报告”的验收产品。
+- **产品设计产物**：五入口信息架构、S01 一分钟交互教学、统一中文术语表、修复授权预览、Agent 真实事件时间线和 375/768/1440 响应式页面。
+- **质量闭环**：审计清单记录异步请求竞争、任务切换状态、重复 DOM ID、筛选 ARIA、空证据、结论与修复状态混淆等问题；每项均有代码位置和浏览器验证结果。
+- **真实执行证据**：浏览器 E2E 现场完成配置完整性检查（30 项）、运行预检、Core 验收、M012 详情、授权修复和同范围复验；代表任务 `og_20261225T141256Z` 最终 `REPAIR_VERIFIED`。
+- **边界表述**：教学数字来自 S01 历史归档，实时结果来自本机真实执行；修复候选是人工预置方案，AI 自动修复、通用文件选择和真实用户访谈仍属于后续版本。
 
 ## 3. 面试 90 秒讲法
 
