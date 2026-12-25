@@ -10,7 +10,23 @@ An open-source verifier for reviewing changes to Python acceptance tests. Oracle
 | S01, constructed stress case | 7/11 → 10/11 (63.6% → 90.9%) | Pass | Lost M012 despite four gains | [Execution matrix](research/fixed/stress_matrix.csv) |
 | ShippingCalc, ordinary agent maintenance | 17/17 → 14/17 | Alert | Lost M14, M15, M17 | [Independent pytest matrix](research/shipping/pytest-matrix.json) |
 
-ShippingCalc passed both native test suites, 48/48 before maintenance and 42/42 after it. Core line and branch coverage remained 100%. The three losses concern missing order amounts and missing weights silently receiving defaults. Independent pytest agreed on all 34 suite/mutant pairs. The conventional mutation-score gate also caught this regression. The new suite detected a genuine Decimal context defect in the older implementation.
+ShippingCalc archived evidence reports 48/48 and 42/42 native tests, 100% line/branch coverage, and agreement across 34 independent pytest runs. These are historical single-project results from `research/shipping/` and `experiments/shipping/`, not a newly rerun benchmark or a general effectiveness claim.
+
+## Agent MVP
+
+The `agent-mvp` branch adds a local, standard-library web dashboard, diagnosis/repair CLI workflows, authorized repair reverification, interactive mutant matrix, Markdown/JSON reports, manifest/runtime preflight, failure evidence logs, and an offline eval traceability manifest.
+
+```powershell
+.\setup.bat
+.\start_dashboard.bat
+# http://127.0.0.1:8765
+```
+
+```powershell
+.\run_demo.bat
+```
+
+The model can explain evidence and orchestrate tools, but the deterministic Core remains authoritative. Repairs require explicit local authorization and are reverified against the same baseline, T0, frozen mutants, and expected IDs. See [ACCEPTANCE_CRITERIA.md](ACCEPTANCE_CRITERIA.md) and [FINAL_ACCEPTANCE_REPORT.md](FINAL_ACCEPTANCE_REPORT.md).
 
 ## How verification works
 
@@ -21,13 +37,25 @@ ShippingCalc passed both native test suites, 48/48 before maintenance and 42/42 
 
 ## Quick start
 
-Use CPython 3.13.14 with pytest 8.3.4 and coverage 7.6.10. Run from the repository root.
+The project requires Python 3.10+; local verification used Python 3.13.16 and pytest 8.3.4. Run from the repository root.
 
-```sh
-python -m oracle_guard self-check --out results/runs/first-check
+```powershell
+python -m pip install -e .
+oracleguard check
+oracleguard-agent serve
 ```
 
-A successful self-check runs 65 tests and produces a certificate and JUnit. Use a fresh output directory. The underlying S01 verification returns 1 for an observed loss. [Environment setup and all reproduction commands](REPRODUCE.md)
+For the frozen Core release certificate, use a fresh output directory:
+
+```powershell
+$env:PYTHONPATH=(Get-Location).Path
+$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD="1"
+python -m pytest -q tests
+python -m oracle_guard check
+python -m oracle_guard self-check --out assurance/first-check
+```
+
+The full Agent/Core suite currently contains 100 collected tests. The release self-check runs the 65 frozen Core tests and independently verifies S01 evidence; the underlying S01 verification returns 1 for the confirmed M012 loss. [Reproduction commands](REPRODUCE.md)
 
 ## Repository guide
 
@@ -45,4 +73,4 @@ A successful self-check runs 65 tests and produces a certificate and JUnit. Use 
 
 On twelve historical changes, C and E each detected four of six labeled weakenings and produced no alerts on four benign cases; two labels remain under review. F1–F5 found no counterexample on the six-case holdout. F2–F4 share replay data, so their comparison measures outcomes under a common replay rather than the causal effect of feedback. C02 supplies a concrete counterexample. The v3.2 8/11 and v3.3 11/11 directed-challenge counts come from different protocols. The release self-check covers its frozen inputs. ShippingCalc covers one external project, one maintenance change and one manually designed mutant set.
 
-[中文介绍](README.zh-CN.md) · [Trust boundary](SECURITY.md) · [License status](LICENSE) · [Citation](CITATION.cff)
+[中文介绍](README.zh-CN.md) · [Acceptance](ACCEPTANCE_CRITERIA.md) · [Final report](FINAL_ACCEPTANCE_REPORT.md) · [Trust boundary](SECURITY.md) · [License status](LICENSE) · [Citation](CITATION.cff)

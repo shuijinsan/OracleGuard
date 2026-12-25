@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-25 全面产品化审计后  
-> 当前阶段：**产品化升级阶段二/三推进中：S01 交互矩阵、M012 证据卡、报告导出、Manifest 静态/运行预检、失败/不可判定证据页已完成，全量 99 项测试通过；未 push/Release**  
+> 最后更新：2026-12-25 Release Candidate 收口  
+> 当前阶段：**本地可演示 RC：Core 可靠性、Agent 诊断/授权修复、Web 矩阵/报告/预检/失败证据、打包入口、CI 配置、离线 Eval 清单和产品文档已收口；全量 100 项测试、完整性和 Core self-check 均通过；未 push/Release/公网部署**  
 > 分支：`agent-mvp`  
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -158,11 +158,21 @@ S01: REGRESSION, lost=[M012], gained=[M006-M009], 63.64% -> 90.91%
 - 新增快速运行预检：`oracle_guard/preflight.py` 复用 Core `run_suite`，先验 Manifest 再在未变异基线上运行 T0/T1；提供 CLI `preflight-manifest`、`POST /api/runtime-preflight` 和页面“基线试跑”按钮。真实 S01：T0 8 tests、T1 10 tests 均通过，新增 4 项测试。
 
 ```text
-99 passed in 42.14s
+全量 pytest：100 项通过（最终命令退出码 0）
 INTEGRITY OK checked 44
+Core self-check：VERIFIED，冻结 Core 65 项
 ```
 
-- 下一优先级：任务取消与失败轮恢复、通用验收工作台文件表单、实时进度、结果表格排序和 Agent 统一工具事件。
+### 2.2 Release Candidate 工程化与文档收口
+
+- 新增 `pyproject.toml`，包名为 `oracleguard`，版本 `3.4.0rc1`，声明 Python `>=3.10` 和 `oracleguard`、`oracleguard-agent` 两个 console scripts。
+- 新增 `.github/workflows/ci.yml`：Windows + Python 3.13，editable install、完整性检查、全量 pytest 和 Core self-check；尚未 push，因此没有远程 CI 运行记录。
+- 新增 `eval/agent_eval_cases.json` 与 `tests/test_agent_eval_manifest.py`：E001–E011 离线场景映射自动化测试和真实证据目录。
+- 新增产品与交付文档：`PRODUCT.md`、`PRD.md`、`PRODUCT_DESIGN.md`、`SOLUTION_COMPARISON.md`、`AGENT_DESIGN.md`、`AI_EVALUATION.md`、`ACCEPTANCE_CRITERIA.md`、`RESUME_EVIDENCE.md`、`QUALITY_REPORT.md`、`FINAL_ACCEPTANCE_REPORT.md`、`docs/agent/BAD_CASES.md`。
+- README 中英文、`CHANGELOG.md` 和 `TASKS.md` 已同步当前状态。
+- 因 `__main__.py`、`runner.py`、`verify_cmd.py` 和 `selfcheck.py` 在预检/证据链增量后变化，已按既有机制刷新 `tests/selfcheck_inputs.json` 哈希；刷新后 self-check 为 `VERIFIED`。
+- 现有 `.venv` 中执行 `pip install -e . --no-deps` 成功，`oracleguard --help` 与 `oracleguard-agent --help` 可运行；这不等同于全新虚拟环境安装验证。
+- 下一优先级：任务取消与失败轮恢复、通用验收工作台文件表单、实时进度、浏览器截图 E2E、干净环境安装和 Agent 统一工具事件。
 - 按本人要求不接入 Codex；后续只做通用 CLI、JSON、CI/Hook 等质量门禁接口。
 
 ## 3. 运行命令
