@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-25  
-> 当前阶段：**M1 只读诊断闭环已在本地跑通；等待 DeepSeek Key 联调或确认进入 M2**  
+> 最后更新：2026-12-25 晚  
+> 当前阶段：**M1 只读诊断闭环已跑通并完成 DeepSeek 真实联调；等待确认进入 M2 授权修复复验**  
 > 分支：`agent-mvp`  
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -57,7 +57,13 @@ lost: M012
 
 产物：`agent_runs/og_20261225T084324Z/`（`diagnosis.json`、`summary.md`、`repair_task.md`、`events.jsonl`、`task.json`、`core/`）。
 
-DeepSeek 说明：代码按官方 OpenAI 兼容 Tool Calling 格式实现，离线 Fake Client 工具循环测试通过；当前环境未配置 `DEEPSEEK_API_KEY`，**尚未进行真实模型 API 联调**。显式选择 `--provider deepseek` 且无 Key 时返回配置错误；模型运行时异常会降级为确定性解释且不改变 Core 判定。
+DeepSeek 已完成真实联调：
+
+- `og_20261225T091509Z`：`model_status=ok`，模型 `deepseek-flash`，2 次模型调用，3274 total tokens。
+- `og_20261225T091546Z`：`model_status=ok`，模型 `deepseek-flash`，2 次模型调用，3175 total tokens。
+- 两次均正确引用 Core 结果：M012 从 KILLED 退化为 SURVIVED，M006–M009 的 Gained 不抵消 Lost。
+
+显式选择 `--provider deepseek` 且无 Key 时返回配置错误；模型运行时异常会降级为确定性解释且不改变 Core 判定。首次真实模型输出为英文，已补充中文输出约束（后续运行生效）。
 
 ## 3. 运行命令
 

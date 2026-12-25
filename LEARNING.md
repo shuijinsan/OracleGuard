@@ -144,4 +144,4 @@ DeepSeek 不直接执行本地函数。它只返回“想调用的工具名和 J
 2. 一次 Tool Calling 中，`tool_call_id`、assistant 消息和 tool 消息分别起什么作用？
 3. 为什么 M1 停在“等待修复授权”，而不是直接让模型修改 T1 后复跑？
 
-当前状态：M1 代码和测试由助手实现，71 项测试通过；本人尚未独立编码、闭卷复述或配置真实 DeepSeek 联调，不记为独立 PASS。
+当前状态：M1 代码和测试由助手实现，71 项测试通过；本人已在本机配置 Key 并真实运行两次 DeepSeek Tool Calling（`deepseek-flash`，均为 2 次调用、约 3.2k tokens），但尚未独立编码或闭卷复述，不记为独立 PASS。

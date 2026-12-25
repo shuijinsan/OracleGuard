@@ -90,6 +90,7 @@ EVIDENCE_TOOL_SCHEMAS: list[dict[str, Any]] = [
 
 
 SYSTEM_PROMPT = """You are OracleGuard Agent's diagnosis explanation layer.
+Respond in Simplified Chinese unless the user explicitly requests another language.
 
 OracleGuard Core is the authoritative deterministic verifier. You must not claim
 that a gained mutant offsets a lost mutant, change the decision, or invent test
