@@ -60,6 +60,16 @@ def test_dashboard_health_and_empty_runs(client):
     assert json.loads(body) == []
 
 
+def test_terminology_endpoint_exposes_business_labels(client):
+    base, _ = client
+    status, _, body = _get(base, "/api/terminology")
+    assert status == 200
+    terms = json.loads(body)["terms"]
+    assert terms["field"]["manifest"] == "验收配置文件"
+    assert terms["category"]["LOST"] == "原有检出能力丢失"
+    assert terms["decision"]["REGRESSION"] == "发现质量退化"
+
+
 def test_run_detail_reads_diagnosis_and_rounds(client):
     base, repo = client
     task_dir = repo / "agent_runs" / "og_demo_1"
