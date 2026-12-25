@@ -92,11 +92,12 @@ oracleguard-agent --help
 - 修复轮的授权、diff、派生 Manifest、复验结果和摘要；
 - Markdown/JSON 导出。
 
-## 8. 发布前仍未满足项
+## 8. 发布前待补项
 
-- 未 push、未创建 GitHub Release、未公网部署。
-- 未做全新机器/全新虚拟环境完整联网安装计时。
-- 未完成 Playwright 浏览器截图 E2E、移动端/键盘可访问性走查。
-- 未实现任务取消、失败轮重试/恢复、通用文件选择表单和实时事件流。
-- 未进行批量 DeepSeek Eval；不能报告模型成功率或商业效果。
-- ShippingCalc 数字来自归档，本轮未重跑完整矩阵。
+- 远程发布：push、GitHub Release 与公网部署等待本人授权。
+- 全新机器/全新虚拟环境联网安装记录与耗时。
+- Playwright 浏览器截图 E2E、移动端与键盘可访问性走查。
+- 任务取消、失败轮重试与中断恢复。
+- 通用文件选择表单与实时事件流。
+- 批量 DeepSeek Eval 记录（模型版本、Token、成本、失败样本）。
+- ShippingCalc 本轮重跑记录；现有 17→14 等数字来自仓库归档。

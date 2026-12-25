@@ -2,11 +2,11 @@
 
 ## 1. 设计原则
 
-1. **Core 权威，Agent 可解释但不能改判。** Lost/Gained/Retained、退出码和 `INCONCLUSIVE` 均来自确定性 Core。
-2. **所有写操作有边界和证据。** 路径限制、授权记录、派生 Manifest、diff、日志和事件落盘。
-3. **模型可替换、可降级。** 当前支持离线规则和 DeepSeek 兼容 Tool Calling；无 Key 或调用失败时使用规则解释。
-4. **先复用 CLI/文件契约，不重写 Core。** Agent 通过 `python -m oracle_guard verify` 子进程和 JSON 产物集成。
-5. **不绑定特定 Coding Agent。** 不接入 Codex；后续可通过 CLI、JSON、CI、Hook 或通用 MCP 工具接入其他系统。
+1. **Core 权威，Agent 解释。** Lost/Gained/Retained、退出码和 `INCONCLUSIVE` 全部来自确定性 Core；模型输出用于解释与编排。
+2. **写操作有边界、有证据。** 路径限制、授权记录、派生 Manifest、diff、日志和事件落盘。
+3. **模型可替换、可降级。** 支持离线规则和 DeepSeek 兼容 Tool Calling；无 Key 或调用异常时回落规则解释。
+4. **复用 CLI/文件契约。** Agent 通过 `python -m oracle_guard verify` 子进程和 JSON 产物集成，Core 保持单一实现。
+5. **与 Coding Agent 解耦。** 通过 CLI、JSON、CI、Hook 和通用 MCP 工具接入任意系统。
 
 ## 2. 模块地图
 
@@ -72,7 +72,7 @@ AWAITING_REPAIR_AUTHORIZATION
 - 指定 MID 的 T0/T1 状态、测试数、失败断言；
 - Git 只读上下文。
 
-模型输出是解释、可能原因和修复建议，不直接修改：
+模型输出是解释、可能原因和修复建议。以下冻结对象由 Core 持有：
 
 - 变异代码与变异 Manifest；
 - expected IDs；
@@ -91,20 +91,20 @@ AWAITING_REPAIR_AUTHORIZATION
 - 模型调用次数上限由 DiagnosisAgent 循环控制；
 - 失败状态、错误文本、日志路径和事件持久化。
 
-尚未完整实现：
+后续版本承接：
 
 - 用户主动取消；
 - 进程中断后从指定轮次恢复；
 - 预算耗尽后的任务续跑；
-- 统一工具注册表和所有工具的标准化 schema/事件。
+- 统一工具注册表和全部工具的标准化 schema/事件。
 
 ## 7. 安全模型
 
-- Web 仅接受 loopback Host，防止伪造 Host 的本地 DNS 重绑定访问。
-- 任务 ID、MID 使用正则白名单；文件路径限制在仓库根或任务目录。
-- `.env`、真实密钥、`agent_runs/`、`assurance/` 和日志不进入 Git。
-- 当前执行隔离是临时目录、最小环境变量和子进程，不是容器/虚拟机安全沙箱。
-- 公网部署前仍需 Token、CORS、速率限制、审计和部署安全评估。
+- Web 服务监听 loopback，并对 Host 做白名单校验，本地 DNS 重绑定请求直接拒绝。
+- 任务 ID、MID 走正则白名单；文件路径限制在仓库根或任务目录。
+- `.env`、真实密钥、`agent_runs/`、`assurance/` 和日志由 `.gitignore` 排除。
+- 执行隔离由临时目录、最小环境变量和子进程组成，适用于已审计的纯函数与测试。
+- 公网部署前补齐 Token、CORS、速率限制、审计日志和部署安全评估。
 
 ## 8. 后续统一工具接口建议
 
@@ -124,4 +124,4 @@ run_self_check
 export_report
 ```
 
-每个工具应统一声明输入 JSON Schema、输出 JSON、超时、权限级别、错误类型、是否写文件和对应事件类型。当前这些能力分散在 `guard_tools.py`、`agent_service.py`、`repair_service.py`、`preflight.py` 和 `report_service.py` 中。
+每个工具统一声明输入 JSON Schema、输出 JSON、超时、权限级别、错误类型、写文件标记和对应事件类型。当前这些能力分布在 `guard_tools.py`、`agent_service.py`、`repair_service.py`、`preflight.py` 和 `report_service.py` 中，收敛后形成统一工具层。

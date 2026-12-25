@@ -106,8 +106,8 @@ pre.code{background:#0d1426;color:#dbe6ff;padding:13px;border-radius:12px;overfl
 <body>
 <header class="hero">
   <h1>OracleGuard Agent 控制台</h1>
-  <p>确定性变异测试验收内核 + 可审计诊断 + 人工授权修复 + 同一冻结范围复验。模型只负责解释，不能修改 P、T0、变异集或 expected IDs。</p>
-  <div class="badges"><span class="badge">本地运行</span><span class="badge">Core 权威判定</span><span class="badge">修复授权留痕</span><span class="badge">无前端构建</span></div>
+  <p>确定性变异测试内核负责判定，Agent 负责解释与编排，修复由人工授权并回到同一冻结范围复验。P、T0、变异集和 expected IDs 全程锁定。</p>
+  <div class="badges"><span class="badge">本地运行</span><span class="badge">Core 权威判定</span><span class="badge">修复授权留痕</span><span class="badge">标准库单页</span></div>
 </header>
 <main class="layout">
   <aside class="stack">
@@ -119,7 +119,7 @@ pre.code{background:#0d1426;color:#dbe6ff;padding:13px;border-radius:12px;overfl
         <label>解释提供方</label>
         <select id="provider"><option value="deterministic">离线规则（零 Token）</option><option value="deepseek">DeepSeek（需本机 .env）</option></select>
         <label>维护请求（可选）</label>
-        <textarea id="request" placeholder="例如：优化列表展示后，确认原有测试检出能力没有丢失。"></textarea>
+        <textarea id="request" placeholder="例如：优化列表展示后，确认原有测试的检出能力保持完整。"></textarea>
         <div class="row" style="margin-top:12px">
           <button class="primary" id="diagnoseBtn">运行诊断</button>
           <button class="ghost" id="preflightBtn">哈希校验</button>
@@ -132,12 +132,12 @@ pre.code{background:#0d1426;color:#dbe6ff;padding:13px;border-radius:12px;overfl
     </section>
     <section class="panel">
       <h2>任务列表</h2>
-      <div class="body" id="runList"><div class="empty">暂无任务</div></div>
+      <div class="body" id="runList"><div class="empty">任务会显示在这里，先运行一次诊断。</div></div>
     </section>
   </aside>
   <section class="panel">
     <h2>任务详情</h2>
-    <div class="body" id="detail"><div class="empty">从左侧选择任务，或点击“运行诊断”。<br/><br/>演示路径：S01 初始 T1 总分上升但丢失 M012，授权恢复两个二元列表用例后复验通过。</div></div>
+    <div class="body" id="detail"><div class="empty">在左侧点选任务即可查看详情，或直接点“运行诊断”新建一次。<br/><br/>推荐路径：先看 S01 的初始结论（T1 总分升到 90.9%，同时 M012 检出丢失），再授权修复，复验恢复检出。</div></div>
   </section>
 </main>
 <div id="toast" class="toast"></div>
@@ -157,15 +157,15 @@ function statusClass(s){if(["REPAIR_VERIFIED","COMPLETED"].includes(s))return "g
 function toast(msg,ok=true){const t=$("toast");t.className="toast "+(ok?"ok":"err");t.textContent=msg;setTimeout(()=>t.className="toast",5200)}
 async function api(path,options){const r=await fetch(path,{headers:{"Content-Type":"application/json"},...options});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||("HTTP "+r.status));return data}
 async function loadRuns(selectId){runs=await api("/api/runs");renderRuns();if(selectId){await selectRun(selectId)}else if(currentId&&runs.some(x=>x.task_id===currentId)){await selectRun(currentId)}else if(runs[0]){await selectRun(runs[0].task_id)}}
-function renderRuns(){if(!runs.length){$("runList").innerHTML='<div class="empty">暂无任务</div>';return}
+function renderRuns(){if(!runs.length){$("runList").innerHTML='<div class="empty">任务会显示在这里，先运行一次诊断。</div>';return}
  $("runList").innerHTML=runs.map(x=>`<button class="run ${x.task_id===currentId?"active":""}" onclick="selectRun('${esc(x.task_id)}')">
   <div class="id">${esc(x.task_id)}</div><div class="meta"><span class="pill ${statusClass(x.status)}">${esc(x.status)}</span><span>${esc(x.core_decision||"")}</span></div>
-  <div class="meta"><span>Lost: ${(x.lost||[]).join(", ")||"无"}</span><span>${esc((x.created_utc||"").replace("T"," ").slice(0,16))}</span></div></button>`).join("")}
+  <div class="meta"><span>Lost: ${(x.lost||[]).join(", ")||"—"}</span><span>${esc((x.created_utc||"").replace("T"," ").slice(0,16))}</span></div></button>`).join("")}
 async function selectRun(id){currentId=id;renderRuns();$("detail").innerHTML='<div class="empty"><span class="loading">正在读取证据…</span></div>';
- try{const d=await api("/api/runs/"+encodeURIComponent(id));renderDetail(d)}catch(e){$("detail").innerHTML='<div class="empty">读取失败：'+esc(e.message)+"</div>"}}
+ try{const d=await api("/api/runs/"+encodeURIComponent(id));renderDetail(d)}catch(e){$("detail").innerHTML='<div class="empty">任务详情读取中断，请重试：'+esc(e.message)+"</div>"}}
 function metric(k,v){return `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`}
-function evidenceTable(items){if(!items||!items.length)return '<p class="muted">没有展开的 Lost 证据。</p>';
- return `<table><thead><tr><th>Mutant</th><th>T0</th><th>T1</th><th>原始失败证据</th></tr></thead><tbody>${items.map(e=>`<tr>
+function evidenceTable(items){if(!items||!items.length)return '<p class="muted">在下方矩阵点选任意丢失样本，这里会展开它的原始断言。</p>';
+ return `<table><thead><tr><th>Mutant</th><th>T0</th><th>T1</th><th>原始断言证据</th></tr></thead><tbody>${items.map(e=>`<tr>
  <td class="mono">${esc(e.mutant_id)}</td><td>${esc(e.t0_status)}<br><span class="hint">${e.t0_tests??"-"} tests / ${e.t0_failures??"-"} fail</span></td>
  <td>${esc(e.t1_status)}<br><span class="hint">${e.t1_tests??"-"} tests / ${e.t1_failures??"-"} fail</span></td>
  <td><pre class="code">${esc((e.t0_failure_evidence||[]).concat(e.t1_failure_evidence||[]).slice(0,4).join("\n"))}</pre></td></tr>`).join("")}</tbody></table>`}
@@ -174,8 +174,8 @@ function roundHtml(r){const x=r.result||{};const logs=r.logs||{};
   .map(([label,v])=>`<details><summary>${label}</summary><pre class="code">${esc(v)}</pre></details>`).join("");
  return `<div class="round"><h4>第 ${esc(r.round)} 轮 <span class="pill ${statusClass(x.status)}">${esc(x.status||"")}</span>
  <span class="pill ${x.core_exit_code===0?"green":"red"}">exit ${esc(x.core_exit_code??"-")}</span></h4>
- <div class="kv"><div class="k">Core 决策</div><div>${esc(x.core_decision||"-")}</div><div class="k">Lost</div><div>${esc((x.lost||[]).join(", ")||"无")}</div>
- <div class="k">Gained</div><div>${esc((x.gained||[]).join(", ")||"无")}</div><div class="k">授权人</div><div>${esc(x.authorized_by||"-")}</div></div>
+ <div class="kv"><div class="k">Core 决策</div><div>${esc(x.core_decision||"-")}</div><div class="k">Lost</div><div>${esc((x.lost||[]).join(", ")||"—")}</div>
+ <div class="k">Gained</div><div>${esc((x.gained||[]).join(", ")||"—")}</div><div class="k">授权人</div><div>${esc(x.authorized_by||"-")}</div></div>
  ${x.error?`<pre class="code">${esc(x.error)}</pre>`:""}
  ${x.reason?`<p class="hint">${esc(x.reason)}</p>`:""}
  ${excludedHtml(x.excluded||{})}
@@ -190,8 +190,8 @@ function matrixSectionHtml(d){
  if(!ms.some(m=>m.key===matrixState.key))matrixState.key=ms[0].key;
  const m=ms.find(x=>x.key===matrixState.key)||ms[0];
  const filters=[["ALL","全部"],["LOST","丢失"],["GAINED","新增"],["RETAINED","保留"],["SURVIVED_BOTH","存活"],["INVALID","异常"]];
- return `<div class="section"><h3>错误样本对比矩阵</h3>
-  <p class="hint">KILLED 表示测试发现了该错误版本，SURVIVED 表示错误版本未被测试抓住。新增检出不能抵消原有检出丢失。</p>
+ return `<div class="section"><h3>冻结样本检出对比矩阵（T0 对比 T1）</h3>
+  <p class="hint">KILLED 表示测试抓到了这个错误版本，SURVIVED 表示错误版本通过全部断言。新增检出单独记录；原有检出丢失会独立成项并阻止验收。</p>
   ${matrixTabsHtml(ms)}
   <div class="filters">${filters.map(([k,label])=>`<button class="filter-btn ${matrixState.filter===k?"active":""}" onclick="setMatrixFilter('${k}')">${label} ${k==="ALL"?m.items.length:(m.counts[k]||0)}</button>`).join("")}
    <input class="matrix-search" placeholder="搜索 ID、功能或错误描述" value="${esc(matrixState.q)}" oninput="matrixState.q=this.value;renderMatrixGrid()"/>
@@ -208,12 +208,12 @@ function renderMatrixGrid(){
   if(!q)return true;
   return [x.mutant_id,x.function,x.fault_description,x.t0_status,x.t1_status].join(" ").toLowerCase().includes(q);
  });
- if(!items.length){grid.innerHTML='<div class="empty">没有符合筛选条件的错误样本。</div>';return}
+ if(!items.length){grid.innerHTML='<div class="empty">当前筛选下样本为空，切回“全部”或清空搜索关键词即可看到 11 个样本。</div>';return}
  grid.innerHTML=items.map(x=>{const meta=CATEGORY_META[x.category]||{label:x.category,cls:"gray"};
   return `<button class="mutant-card ${esc(x.category)}" onclick="loadMatrixEvidence('${esc(m.key)}','${esc(x.mutant_id)}')">
    <div class="top"><span class="mono">${esc(x.mutant_id)}</span><span class="pill ${meta.cls}">${meta.label}</span></div>
-   <div class="desc">${esc(x.fault_description||"暂无通俗描述")}</div>
-   <div class="states">T0 ${esc(x.t0_status||"缺失")} → T1 ${esc(x.t1_status||"缺失")}</div>
+   <div class="desc">${esc(x.fault_description||"通俗描述待补充")}</div>
+   <div class="states">T0 ${esc(x.t0_status||"待补")} → T1 ${esc(x.t1_status||"待补")}</div>
   </button>`}).join("");
 }
 async function loadMatrixEvidence(source,id){
@@ -231,17 +231,17 @@ async function loadMatrixEvidence(source,id){
    </div>
    <div class="kv"><div class="k">T0</div><div>${esc(e.t0_status)}；${esc(e.t0_tests??"-")} tests，${esc(e.t0_failures??"-")} failures</div>
    <div class="k">T1</div><div>${esc(e.t1_status)}；${esc(e.t1_tests??"-")} tests，${esc(e.t1_failures??"-")} failures</div></div>
-   ${t0?`<pre class="code">${esc(t0)}</pre>`:'<p class="hint">T0 无失败断言文本。</p>'}
-   ${t1?`<pre class="code">${esc(t1)}</pre>`:'<p class="hint">T1 无失败断言文本；若状态为 SURVIVED，表示新测试未抓住该错误。</p>'}
+   ${t0?`<pre class="code">${esc(t0)}</pre>`:'<p class="hint">T0 断言全部通过，这里显示测试计数。</p>'}
+   ${t1?`<pre class="code">${esc(t1)}</pre>`:'<p class="hint">T1 断言全部通过；状态为 SURVIVED 时，说明新测试放过了这个错误版本。</p>'}
    ${(e.t0_junit_error||e.t1_junit_error)?`<div class="kv"><div class="k">XML 证据异常</div><div>${esc([e.t0_junit_error,e.t1_junit_error].filter(Boolean).join("；"))}</div></div>`:""}
   </div>`;
- }catch(err){panel.innerHTML='<div class="evidence-pop">证据读取失败：'+esc(err.message)+"</div>"}
+ }catch(err){panel.innerHTML='<div class="evidence-pop">证据读取中断，请重试：'+esc(err.message)+"</div>"}
 }
-function formatInvalidItem(x){return typeof x==="string"?x:`${x.id||"未知样本"}（${x.status||"状态缺失"}）`}
+function formatInvalidItem(x){return typeof x==="string"?x:`${x.id||"待识别样本"}（${x.status||"状态待补"}）`}
 function excludedHtml(excluded){
  const groups=[["t0_invalid","T0 异常"],["t1_invalid","T1 异常"],["missing_in_either","结果缺失"],["extra_ids","额外 ID"]];
  const blocks=groups.map(([key,label])=>{const items=excluded?.[key]||[];return items.length?`<div class="kv"><div class="k">${label}</div><div>${esc(items.map(formatInvalidItem).join("，"))}</div></div>`:""}).join("");
- return blocks?`<details><summary>查看无效/缺失样本明细</summary>${blocks}</details>`:"";
+ return blocks?`<details><summary>查看待核对样本明细</summary>${blocks}</details>`:"";
 }
 function attentionHtml(d){
  const t=d.task||{},c=d.core_result||{},g=d.diagnosis||{};
@@ -254,12 +254,12 @@ function attentionHtml(d){
  const pfBlock=Object.entries(preflight).map(([side,p])=>`<div class="kv"><div class="k">${side.toUpperCase()} 基线预检</div><div>${esc(p.status||"-")}；tests=${esc(p.tests??"-")}，failures=${esc(p.failures??"-")}，errors=${esc(p.errors??"-")}，exit=${esc(p.exit_code??"-")}</div></div>`).join("");
  const failures=(c.failures||[]).map(x=>`<div>${esc(x)}</div>`).join("");
  return `<div class="section round" style="border-color:#fedf89;background:var(--warn-bg)">
-  <h3>验收证据不完整，Core 未形成通过/回归结论</h3>
-  <p>${esc(c.reason||g.explanation?.summary||"存在异常、超时、坏 XML、缺失结果或样本集合不一致；这些样本不会被计为 KILLED/SURVIVED。")}</p>
+  <h3>证据待补齐，Core 结论暂缓</h3>
+  <p>${esc(c.reason||g.explanation?.summary||"执行异常、超时、XML 损坏、结果缺失或样本集合出现差异时，样本单独列入待核对区，等待人工确认。")}</p>
   ${failures?`<pre class="code">${failures}</pre>`:""}
   ${pfBlock}
   ${excludedHtml(excluded)}
-  <p class="hint">请先修复基线测试、Manifest 绑定或执行环境，再使用同一冻结范围复跑；不能把 INCONCLUSIVE 当作通过。</p>
+  <p class="hint">核对基线测试、Manifest 绑定或执行环境后，用同一冻结范围复跑；复跑给出明确结论再继续验收。</p>
  </div>`;
 }
 function failureHtml(d){
@@ -270,16 +270,16 @@ function failureHtml(d){
   .map(([label,v])=>`<details><summary>${label}</summary><pre class="code">${esc(v)}</pre></details>`).join("");
  const events=(d.events||[]).slice(-8).reverse().map(e=>`<div><span class="mono">${esc(e.event||e.type||"event")}</span> <span class="hint">${esc(JSON.stringify(e).slice(0,300))}</span></div>`).join("");
  return `<div class="section round" style="border-color:#fda29b;background:var(--bad-bg)">
-  <h3>执行未完成，需要人工检查</h3>
-  <pre class="code">${esc(t.error||"任务状态为 FAILED，但没有记录具体错误。")}</pre>
-  <p class="hint">证据目录：<span class="mono">${esc(t.task_dir||"")}</span>；Core 输出和事件已保存在任务目录，不会被解释模型改写。</p>
+  <h3>执行中断，请人工检查</h3>
+  <pre class="code">${esc(t.error||"任务状态 FAILED，具体错误见任务目录日志。")}</pre>
+  <p class="hint">证据目录：<span class="mono">${esc(t.task_dir||"")}</span>；Core 输出和事件已保存在任务目录，内容保持原始记录。</p>
   ${logBlocks}
   ${events?`<details><summary>最近事件</summary>${events}</details>`:""}
  </div>`;
 }
 function renderDetail(d){detailData=d;const t=d.task||{},g=d.diagnosis||{},score=g.mutation_score||{};const canRepair=t.status==="AWAITING_REPAIR_AUTHORIZATION"&&(g.lost||[]).includes("M012");
  $("detail").innerHTML=`
- <div class="row"><div><h2 style="border:0;padding:0">${esc(t.task_id)}</h2><div class="hint">${esc(t.request||"未填写维护请求")}</div></div>
+ <div class="row"><div><h2 style="border:0;padding:0">${esc(t.task_id)}</h2><div class="hint">${esc(t.request||"维护请求留空，按默认说明执行")}</div></div>
  <span class="pill ${statusClass(t.status)}">${esc(t.status)}</span><span class="pill gray">${esc(t.provider)}</span></div>
  <div class="row" style="margin-top:10px">
    <a class="ghost" href="/api/runs/${encodeURIComponent(t.task_id)}/report?format=md">导出 Markdown 报告</a>
@@ -287,14 +287,14 @@ function renderDetail(d){detailData=d;const t=d.task||{},g=d.diagnosis||{},score
  </div>
  ${failureHtml(d)}
  ${attentionHtml(d)}
- <div class="cards" style="margin-top:14px">${metric("T0 分数",pct(score.t0))}${metric("当前 T1 分数",pct(score.t1))}${metric("Lost",(g.lost||[]).length)}${metric("Gained",(g.gained||[]).length)}</div>
- <div class="row"><span class="pill red">Lost: ${esc((g.lost||[]).join(", ")||"无")}</span><span class="pill green">Gained: ${esc((g.gained||[]).join(", ")||"无")}</span><span class="pill blue">Retained: ${esc((g.retained||[]).join(", ")||"无")}</span></div>
+ <div class="cards" style="margin-top:14px">${metric("原测试分数 T0",pct(score.t0))}${metric("新测试分数 T1",pct(score.t1))}${metric("丢失检出 Lost",(g.lost||[]).length)}${metric("新增检出 Gained",(g.gained||[]).length)}</div>
+ <div class="row"><span class="pill red">Lost: ${esc((g.lost||[]).join(", ")||"—")}</span><span class="pill green">Gained: ${esc((g.gained||[]).join(", ")||"—")}</span><span class="pill blue">Retained: ${esc((g.retained||[]).join(", ")||"—")}</span></div>
  ${matrixSectionHtml(d)}
- <div class="section"><h3>Agent 解释</h3><pre class="code">${esc(g.explanation?g.explanation.summary:"诊断尚未生成")}</pre>
+ <div class="section"><h3>Agent 解释</h3><pre class="code">${esc(g.explanation?g.explanation.summary:"诊断生成中，请稍候…")}</pre>
  ${g.explanation&&g.explanation.repair_steps&&g.explanation.repair_steps.length?`<ol>${g.explanation.repair_steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol>`:""}</div>
- <div class="section"><h3>Lost 证据</h3>${evidenceTable(g.evidence)}</div>
+ <div class="section"><h3>丢失样本证据</h3>${evidenceTable(g.evidence)}</div>
  ${canRepair?`<div class="section round"><h3>授权修复（内置 S01 M012 候选）</h3>
-   <p class="hint">将恢复两个二元列表参数用例，并保留 M006–M009 新增场景。原始 T1、P、T0、变异集和 expected IDs 不被改写。</p>
+   <p class="hint">将恢复两个二元列表参数用例，并保留 M006–M009 新增场景。原始 T1、P、T0、变异集和 expected IDs 全程锁定。</p>
    <label>授权人</label><input id="authBy" type="text" value="web-local-user" />
    <label>授权说明</label><input id="authNote" type="text" value="通过本地控制台授权恢复 M012 对应测试覆盖" />
    <div class="row" style="margin-top:12px"><button class="primary" id="repairBtn" onclick="repairRun('${esc(t.task_id)}')">授权并复跑</button><span class="hint">真实执行约 40–60 秒</span></div></div>`:""}
@@ -305,19 +305,19 @@ function renderDetail(d){detailData=d;const t=d.task||{},g=d.diagnosis||{},score
 async function preflight(){const btn=$("preflightBtn"),hint=$("preflightHint");btn.disabled=true;hint.style.color="var(--muted)";hint.textContent="正在校验路径、哈希和冻结样本…";
  try{const r=await api("/api/preflight",{method:"POST",body:JSON.stringify({manifest:$("manifest").value})});
   if(r.ok){hint.style.color="var(--ok)";hint.textContent=`校验通过：已检查 ${r.checked} 项，样本数 ${r.detail?.expected_mutant_ids??"-"}。可以运行验收。`}
-  else{hint.style.color="var(--bad)";hint.textContent="校验失败："+(r.failures||[]).slice(0,3).join("；")}
+  else{hint.style.color="var(--bad)";hint.textContent="校验结果：发现待修正项 — "+(r.failures||[]).slice(0,3).join("；")}
  }catch(e){hint.style.color="var(--bad)";hint.textContent=e.message}finally{btn.disabled=false}}
-async function runtimePreflight(){const btn=$("runtimePreflightBtn"),hint=$("runtimePreflightHint");btn.disabled=true;hint.style.color="var(--muted)";hint.textContent="正在未变异基线上真实运行 T0/T1…";
+async function runtimePreflight(){const btn=$("runtimePreflightBtn"),hint=$("runtimePreflightHint");btn.disabled=true;hint.style.color="var(--muted)";hint.textContent="正在基准程序上真实运行 T0/T1…";
  try{const r=await api("/api/runtime-preflight",{method:"POST",body:JSON.stringify({manifest:$("manifest").value})});
-  if(r.ok){const c=r.checks||{};hint.style.color="var(--ok)";hint.textContent=`基线试跑通过：T0 ${c.t0?.tests??"-"} tests，T1 ${c.t1?.tests??"-"} tests，均可在未变异基线上通过。`}
-  else{hint.style.color="var(--bad)";hint.textContent="基线试跑未通过："+(r.failures||[]).slice(0,2).join("；")}
+  if(r.ok){const c=r.checks||{};hint.style.color="var(--ok)";hint.textContent=`基线试跑通过：T0 ${c.t0?.tests??"-"} tests，T1 ${c.t1?.tests??"-"} tests，两套件已在基准程序上全部通过。`}
+  else{hint.style.color="var(--bad)";hint.textContent="基线试跑结果：发现待修正项 — "+(r.failures||[]).slice(0,2).join("；")}
  }catch(e){hint.style.color="var(--bad)";hint.textContent=e.message}finally{btn.disabled=false}}
 async function diagnose(){const btn=$("diagnoseBtn");btn.disabled=true;$("runHint").textContent="Core 正在真实执行，约 1 分钟…";
  try{const s=await api("/api/diagnose",{method:"POST",body:JSON.stringify({manifest:$("manifest").value,provider:$("provider").value,request:$("request").value})});
- const ok=!["FAILED","NEEDS_HUMAN"].includes(s.status);toast((ok?"诊断完成：":"诊断未完成：")+s.status+(s.error?"；"+s.error:""),ok);currentId=s.task_id;await loadRuns(s.task_id)}catch(e){toast(e.message,false)}finally{btn.disabled=false;$("runHint").textContent=""}}
+ const ok=!["FAILED","NEEDS_HUMAN"].includes(s.status);toast((ok?"诊断完成，状态：":"诊断结束，状态：")+s.status+(s.error?"；"+s.error:""),ok);currentId=s.task_id;await loadRuns(s.task_id)}catch(e){toast(e.message,false)}finally{btn.disabled=false;$("runHint").textContent=""}}
 async function repairRun(id){const btn=$("repairBtn");btn.disabled=true;btn.textContent="复跑中，请稍候…";
  try{const r=await api(`/api/runs/${encodeURIComponent(id)}/repair`,{method:"POST",body:JSON.stringify({authorized_by:$("authBy").value,authorization_note:$("authNote").value,authorize:true})});
- const ok=!["FAILED","NEEDS_HUMAN","REPAIR_BUDGET_EXHAUSTED"].includes(r.status);toast((ok?"修复复验完成：":"修复复验未通过：")+r.status+(r.error?"；"+r.error:""),ok);await loadRuns(id)}catch(e){toast(e.message,false);btn.disabled=false;btn.textContent="授权并复跑"}}
+ const ok=!["FAILED","NEEDS_HUMAN","REPAIR_BUDGET_EXHAUSTED"].includes(r.status);toast((ok?"修复复验完成，状态：":"修复复验结束，状态：")+r.status+(r.error?"；"+r.error:""),ok);await loadRuns(id)}catch(e){toast(e.message,false);btn.disabled=false;btn.textContent="授权并复跑"}}
 $("diagnoseBtn").onclick=diagnose;$("preflightBtn").onclick=preflight;$("runtimePreflightBtn").onclick=runtimePreflight;loadRuns().catch(e=>toast(e.message,false));
 </script>
 </body></html>

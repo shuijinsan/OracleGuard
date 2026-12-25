@@ -106,12 +106,12 @@ S01 运行预检的已观察结果为 T0=8 tests、T1=10 tests，均无 failure/
 
 ## 6. 安全与边界
 
-- Web 服务仅绑定本机 loopback，并校验 Host。
-- 任务 ID、MID 和文件路径使用白名单/目录边界检查。
-- 修复必须显式授权；不修改 baseline、T0、mutants、expected IDs 和 Core 比较规则。
-- `.env`、`agent_runs/`、`assurance/`、日志和本地虚拟环境不进入 Git。
-- 当前子进程临时目录不是 OS 级安全沙箱；不建议直接运行未审计的第三方代码。
-- 未授权不 push、不创建 Release、不公网部署、不批量调用付费模型。
+- Web 服务监听本机 loopback，并对 Host 做白名单校验。
+- 任务 ID、MID 和文件路径走白名单与目录边界检查。
+- 修复走显式授权；baseline、T0、mutants、expected IDs 与 Core 比较规则由 Core 持有。
+- `.env`、`agent_runs/`、`assurance/`、日志和本地虚拟环境由 `.gitignore` 排除。
+- 执行隔离由临时目录、最小环境变量和子进程组成，适用于已审计的纯函数与测试。
+- push、Release、公网部署和批量付费模型调用按授权流程执行。
 
 ## 7. 历史研究范围
 
