@@ -10,6 +10,22 @@
 
 ShippingCalc 两版自测分别为 48/48、42/42，核心行覆盖与分支覆盖均保持 100%。三项丢失分别涉及 None 金额、空字符串金额和空字符串重量。34 次原生 pytest 复核全部一致。此次分数门禁同样阻止验收；逐项比较提供了定位信息。新测试同时验证了旧实现对 Decimal 上下文的副作用。
 
+## OracleGuard Agent 演示版
+
+当前 `agent-mvp` 分支已提供本地 Agent 控制台、诊断/修复/复验 CLI 和一键 Demo。快速开始见 **[START_HERE.md](START_HERE.md)**。
+
+```powershell
+.\start_dashboard.bat
+```
+
+或运行完整命令行演示：
+
+```powershell
+.\run_demo.bat
+```
+
+Agent 只负责证据解释、工具编排、授权记录和修复流程；最终验收仍由确定性 Core 判定，不能修改冻结变异集、expected IDs、基准程序或 T0。
+
 ## 工作流程与架构
 
 integrity 绑定清单与输入；runner 对 P 执行双套件预检，再按变异体和套件启动独立 pytest；compare 对照节点、失败性质和进程状态计算 lost、gained、retained。已证实的 lost 阻止验收。证据不完整或清单身份不一致时可能得到 INCONCLUSIVE。self-check 核对冻结契约、实际执行的测试和内置 S01 证据。

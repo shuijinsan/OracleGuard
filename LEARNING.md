@@ -211,3 +211,49 @@ Decision: NO_OBSERVED_REGRESSION
 5. 本地授权文件能否防止伪造授权？要做成团队产品还缺哪些身份、权限和不可篡改审计能力？
 
 当前状态：M2 代码、受控修复候选、测试和真实 S01 复验由助手执行；全量 `73 passed`。本人发出“先继续吧”作为本轮本地授权，但尚未独立实现 M2 或闭卷回答上述问题，不记为编码 PASS。
+
+---
+
+## 阶段 4：可展示产品化收口（本地控制台与一键 Demo）
+
+### 1. 这一阶段解决的问题
+
+评审者不应先读 JSON、记长命令或手动找任务目录。产品化收口要把已有确定性内核和 Agent 状态机包装成“启动即可看见、点击即可演示、每步都有证据”的界面。
+
+### 2. 实现取舍
+
+- 使用 Python 标准库 `ThreadingHTTPServer`，不引入 Node、React、Docker 或数据库，降低克隆后的运行成本。
+- 控制台只绑定 `127.0.0.1`，不默认暴露到局域网；它是本地单用户演示工具，不是多用户 Web 服务。
+- 页面操作仍调用既有 `run_diagnosis()` 和 `apply_authorized_repair()`，没有在前端复制判定逻辑。
+- 一键 Demo 只内置支持 S01/M012；其他 Lost 场景返回工单路径，不把固定样例伪装成通用自动修复。
+- 按本人要求，本阶段不接入 Codex。
+
+### 3. 可观察产物
+
+```text
+setup.bat / run_demo.bat / start_dashboard.bat
+START_HERE.md
+oracle_guard/agent/web.py
+oracle_guard/agent/demo_service.py
+tests/test_agent_web.py
+```
+
+真实一键任务 `og_20261225T103416Z` 从 `AWAITING_REPAIR_AUTHORIZATION` 走到 `REPAIR_VERIFIED`；最终全量 `78 passed`。
+
+### 4. 面试表达重点
+
+这不是“做了一个好看页面”，而是把 Agent 产品的关键交互显性化：
+
+1. 用户能提交验收任务并看到 Core 的权威结果；
+2. Lost、Gained、证据和模型解释分层展示，模型不能覆盖确定性判定；
+3. 修复是显式授权动作，且保留 diff、授权、派生 manifest 和复跑证据；
+4. 演示路径短、依赖少、可离线重复，适合现场展示和代码审查。
+
+### 5. 仍需诚实说明的边界
+
+- 控制台没有登录、多人权限或远程部署安全加固。
+- 一键修复是预置候选，不是模型自主生成任意补丁。
+- 没有真实用户访谈、上线流量或商业收益；不能写成已落地生产系统。
+- 未做 GitHub Release、push 或公开发布。
+
+当前状态：阶段 4 由助手实现并真实运行；本人尚未独立编码或闭卷复述，不记为编码 PASS。

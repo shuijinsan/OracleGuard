@@ -6,13 +6,16 @@ import argparse
 import json
 import os
 import sys
+import webbrowser
 from pathlib import Path
 
 from .agent_service import run_diagnosis
 from .contracts import ExecutionBudget, ModelProvider, TaskStatus
+from .demo_service import run_s01_demo
 from .diagnosis_agent import ProviderConfigurationError
 from .guard_tools import AgentToolError
 from .repair_service import apply_authorized_repair
+from .web import serve as serve_dashboard
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -43,7 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     repair.add_argument("--repo", default=".", help="OracleGuard repository root")
     repair.add_argument("--task-dir", required=True, help="existing agent task directory")
     repair.add_argument("--repaired-file", required=True, help="complete repaired T1 candidate file")
-    repair.add_argument("--authorized-by", required=True, help="human, Codex integration or approval source")
+    repair.add_argument("--authorized-by", required=True, help="human or approved local integration")
     repair.add_argument("--authorization-note", default="", help="business/change authorization reference")
     repair.add_argument("--round", type=int, default=None, help="repair round; defaults to next round")
     repair.add_argument("--timeout", type=int, default=300, help="Core verify timeout seconds")
@@ -52,6 +55,20 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="explicitly authorize this repair round; required for audit record",
     )
+
+    demo = sub.add_parser("demo", help="run the built-in S01 diagnosis, authorized repair and reverification")
+    demo.add_argument("--repo", default=".", help="OracleGuard repository root")
+    demo.add_argument("--provider", choices=[p.value for p in ModelProvider], default="deterministic")
+    demo.add_argument("--authorized-by", default="demo-local-user")
+    demo.add_argument("--authorization-note", default="OracleGuard Agent 一键演示授权")
+    demo.add_argument("--timeout", type=int, default=300)
+    demo.add_argument("--authorize-repair", action="store_true", help="authorize the built-in M012 repair")
+
+    serve = sub.add_parser("serve", help="start the local browser dashboard")
+    serve.add_argument("--repo", default=".", help="OracleGuard repository root")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument("--no-open", action="store_true", help="do not open a browser automatically")
     return parser
 
 
@@ -142,6 +159,59 @@ def _run_repair(args: argparse.Namespace, repo_root: Path) -> int:
     return 0
 
 
+def _run_demo(args: argparse.Namespace, repo_root: Path) -> int:
+    result = run_s01_demo(
+        repo_root=repo_root,
+        provider=args.provider,
+        authorized_by=args.authorized_by,
+        authorization_note=args.authorization_note,
+        authorize_repair=args.authorize_repair,
+        timeout_s=args.timeout,
+    )
+    diagnosis = result["diagnosis"]
+    repair = result.get("repair")
+    print(
+        json.dumps(
+            {
+                "demo_outcome": result["demo_outcome"],
+                "message": result["message"],
+                "task_id": diagnosis["task_id"],
+                "task_dir": diagnosis["task_dir"],
+                "diagnosis_status": diagnosis["status"],
+                "repair_status": repair["status"] if repair else None,
+                "lost": repair["lost"] if repair else None,
+                "repair_dir": str(Path(repair["candidate_path"]).parent) if repair else None,
+            },
+            ensure_ascii=False,
+            indent=2,
+            default=str,
+        )
+    )
+    if result["demo_outcome"] in (
+        TaskStatus.FAILED.value,
+        TaskStatus.NEEDS_HUMAN.value,
+        TaskStatus.REPAIR_BUDGET_EXHAUSTED.value,
+    ):
+        return 1
+    return 0
+
+
+def _run_serve(args: argparse.Namespace, repo_root: Path) -> int:
+    httpd = serve_dashboard(repo_root, host=args.host, port=args.port)
+    url = f"http://{args.host}:{args.port}"
+    print(f"OracleGuard Agent 控制台已启动：{url}")
+    print("按 Ctrl+C 停止服务。")
+    if not args.no_open:
+        webbrowser.open(url)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\n已停止。")
+    finally:
+        httpd.server_close()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     repo_root = Path(args.repo).resolve()
@@ -152,6 +222,10 @@ def main(argv: list[str] | None = None) -> int:
             return _run_diagnose(args, repo_root)
         if args.command == "repair":
             return _run_repair(args, repo_root)
+        if args.command == "demo":
+            return _run_demo(args, repo_root)
+        if args.command == "serve":
+            return _run_serve(args, repo_root)
         return 2
     except ProviderConfigurationError as exc:
         print(json.dumps({"status": "CONFIG_ERROR", "error": str(exc)}, ensure_ascii=False), file=sys.stderr)

@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
 > 最后更新：2026-12-25 晚  
-> 当前阶段：**M2 授权修复副本、派生 manifest 与同范围复验闭环已跑通；下一步可接入补丁/Codex 或合法删除审批**  
+> 当前阶段：**可本地展示的 Agent Demo v0.3：CLI 一键闭环、浏览器控制台、双击脚本、78 项测试均已完成；未 push/Release**  
 > 分支：`agent-mvp`  
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -96,6 +96,41 @@ gained: M006-M009
 
 派生 manifest 保持 baseline、T0、mutants、expected IDs 与依赖绑定不变；只有被授权修复的 T1 候选路径和 SHA-256 更新，并通过 `repair_lineage` 记录父 manifest、原 T1 哈希和修复轮次。这里的“同范围”指同一 P/T0/冻结变异集/expected IDs，不要求修复后的 T1 字节哈希不变。
 
+### Agent Demo v0.3 可展示层
+
+在 M2 后补齐“别人拿到仓库能直接运行和演示”的入口，按本人要求不接入 Codex：
+
+- `web.py`：仅使用 Python 标准库的本地 HTTP 服务和单页控制台，绑定 `127.0.0.1`，支持任务列表、诊断详情、Lost 证据、修复轮次、diff/授权记录展示和页面授权修复。
+- `demo_service.py` / `cli.py demo`：一条命令完成 S01 诊断、显式授权、修复副本、派生 manifest 和复验。
+- `cli.py serve`：启动控制台并自动打开浏览器。
+- `START_HERE.md`：安装、双击脚本、手动命令、3 分钟展示话术、代码地图和能力边界。
+- `setup.bat`、`run_demo.bat`、`start_dashboard.bat`：Windows 双击入口。
+- `tests/test_agent_web.py`：5 项 HTTP 边界测试。
+
+最终全量：
+
+```text
+78 passed in 36.57s
+```
+
+一键 Demo 真实任务：`og_20261225T103416Z`，`demo_outcome=REPAIR_VERIFIED`，Lost 为空，修复轮次目录为 `agent_runs/og_20261225T103416Z/repairs/round_1/`。
+
+控制台启动：
+
+```powershell
+.\start_dashboard.bat
+# 或
+.\.venv\Scripts\python.exe -m oracle_guard.agent serve
+```
+
+一键 CLI 演示：
+
+```powershell
+.\run_demo.bat
+# 或
+.\.venv\Scripts\python.exe -m oracle_guard.agent demo --authorize-repair
+```
+
 ## 3. 运行命令
 
 ```powershell
@@ -146,12 +181,13 @@ CREATED
 
 M2 不直接改写原 T1，不更新冻结变异集、expected IDs、P 或 T0；授权记录是本地审计凭证，不等同于身份认证或密码学审批。
 
-## 5. 下一步 M3 候选
+## 5. 后续候选（未开始）
 
-1. 从完整候选文件升级为受控 unified diff/补丁应用，并把 Codex exec 作为修复 worker 接入。
+1. 从完整候选文件升级为受控 unified diff/补丁应用；不接入 Codex，除非本人后续明确改变要求。
 2. 合法业务删除审批：保留原 REGRESSION 证据，批准契约变更后生成新版本 manifest/验证范围。
 3. 增加任务恢复命令：按 `task_id` 读取 `task.json/events.jsonl` 继续。
 4. 积累 Agent Eval A–G 案例，比较 Manual、固定 Workflow 与 Agent 的修复成功率、轮次、Token 和误改冻结锚点次数。
+5. 若要公开发布，再补 GitHub Actions、敏感信息扫描、中英文 README 总入口、CHANGELOG、Release 和演示截图；发布需本人单独授权。
 
 ## 6. 发布前仍未完成
 
