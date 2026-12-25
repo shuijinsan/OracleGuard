@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from oracle_guard.agent import agent_service, cli
+from oracle_guard.agent import agent_service, cli, guard_tools
 from oracle_guard.agent.contracts import ModelProvider, TaskStatus
 from oracle_guard.agent.diagnosis_agent import DiagnosisAgent
 from oracle_guard.agent.guard_tools import PathSecurityError, get_mutant_evidence, resolve_within
@@ -100,6 +100,91 @@ def test_diagnosis_service_creates_audit_files(tmp_path: Path, monkeypatch):
     repair_text = Path(state.repair_task_path).read_text(encoding="utf-8")
     assert "M012" in repair_text
     assert "不得修改冻结变异集" in repair_text
+
+
+def test_verify_adapter_falls_back_to_preflight_run_manifest(tmp_path: Path, monkeypatch):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text("{}", encoding="utf-8")
+    out_dir = tmp_path / "core"
+
+    def fake_subprocess_run(cmd, **kwargs):
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "run_manifest.json").write_text(
+            json.dumps(
+                {
+                    "decision": "INCONCLUSIVE",
+                    "reason": "baseline_preflight",
+                    "preflight": {"t1": {"status": "ERROR", "errors": 1}},
+                }
+            ),
+            encoding="utf-8",
+        )
+        return type("Proc", (), {"returncode": 2, "stdout": "", "stderr": "PREFLIGHT FAILED"})()
+
+    monkeypatch.setattr(guard_tools.subprocess, "run", fake_subprocess_run)
+    envelope = guard_tools.run_oracle_verify(
+        repo_root=tmp_path,
+        manifest_path=manifest,
+        run_dir=out_dir,
+    )
+
+    assert envelope["exit_code"] == 2
+    assert envelope["result_source"] == "run_manifest"
+    assert envelope["result"]["reason"] == "baseline_preflight"
+    assert "PREFLIGHT FAILED" in envelope["stderr_tail"]
+
+
+def test_baseline_preflight_manifest_maps_to_needs_human(tmp_path: Path, monkeypatch):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text("{}", encoding="utf-8")
+
+    def preflight_verify(*, repo_root, manifest_path, run_dir, timeout_s):
+        Path(run_dir).mkdir(parents=True, exist_ok=True)
+        payload = {
+            "decision": "INCONCLUSIVE",
+            "reason": "baseline_preflight",
+            "preflight": {"t0": {"status": "ERROR", "errors": 1}},
+            "lost": [],
+            "gained": [],
+            "retained": [],
+            "excluded": {},
+        }
+        return {"exit_code": 2, "result": payload, "run_dir": str(run_dir)}
+
+    monkeypatch.setattr(agent_service, "run_oracle_verify", preflight_verify)
+    state = agent_service.run_diagnosis(
+        repo_root=tmp_path,
+        manifest_path=manifest,
+        provider=ModelProvider.DETERMINISTIC,
+    )
+
+    assert state.status == TaskStatus.NEEDS_HUMAN
+    assert state.core_decision == "INCONCLUSIVE"
+    events = [json.loads(line) for line in Path(state.events_path).read_text().splitlines()]
+    assert any(event.get("type") == "verify_inconclusive" for event in events)
+
+
+def test_mutant_evidence_exposes_junit_parse_error(tmp_path: Path):
+    run_dir = tmp_path / "verify"
+    evidence_dir = run_dir / "evidence" / "M012_t1"
+    evidence_dir.mkdir(parents=True)
+    (evidence_dir / "result.json").write_text(
+        json.dumps(
+            {
+                "status": "INCONCLUSIVE",
+                "tests": 0,
+                "failures": 0,
+                "errors": 0,
+                "failure_evidence": [],
+                "junit_error": "ParseError: mismatched tag",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    evidence = guard_tools.get_mutant_evidence(run_dir, "M012")
+    assert evidence.t1_status == "INCONCLUSIVE"
+    assert "mismatched tag" in evidence.t1_junit_error
 
 
 def test_diagnosis_persists_unreadable_verify_result_as_failed(tmp_path: Path, monkeypatch):

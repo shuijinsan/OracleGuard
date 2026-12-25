@@ -29,7 +29,7 @@ $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD="1"
 3. 查看 Lost、Gained 和 Agent 解释；在“授权修复”区域填写授权人，点击“授权并复跑”。
 4. 再等待约 40 秒，切换到“修复第 1 轮复验”矩阵，查看 `REPAIR_VERIFIED`、修复 diff、授权 JSON 和复验结果。
 5. 在任务详情顶部点击“导出 Markdown 报告”或“导出 JSON 证据”，保存可复核验收材料。
-6. 如果 Manifest 损坏、Core/修复复跑超时或结果文件不可读，详情页或对应修复轮会显示 `FAILED` 原因、日志折叠区和事件；这些信息来自任务目录，不依赖模型解释。
+6. 如果 Manifest 损坏、Core/修复复跑超时、基线预检失败、JUnit XML 损坏或结果文件不可读，详情页或对应修复轮会显示 `FAILED`/`INCONCLUSIVE` 原因、无效样本明细、日志折叠区和事件；这些信息来自 Core 与任务目录，不依赖模型解释。
 
 控制台也会自动列出 `agent_runs/` 下已有任务，包括已经跑通的真实任务。服务只接受本机 loopback Host 请求，请勿直接暴露到公网。
 

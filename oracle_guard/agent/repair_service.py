@@ -62,6 +62,8 @@ class RepairResult(BaseModel):
     gained: list[str] = Field(default_factory=list)
     retained: list[str] = Field(default_factory=list)
     mutation_score: dict[str, float] = Field(default_factory=dict)
+    excluded: dict[str, Any] = Field(default_factory=dict)
+    reason: str = ""
     evidence_available: bool = False
     error: str | None = None
     created_utc: str = Field(default_factory=utc_now)
@@ -367,6 +369,8 @@ def apply_authorized_repair(
         gained=list(result.get("gained", [])),
         retained=list(result.get("retained", [])),
         mutation_score=result.get("mutation_score", {}),
+        excluded=result.get("excluded", {}),
+        reason=str(result.get("reason", "")),
         evidence_available=bool(evidence),
     )
     write_json(round_dir / "repair_result.json", repair_result)

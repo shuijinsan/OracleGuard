@@ -157,6 +157,16 @@ def run_diagnosis(
             return state
 
         state.core_decision = result.get("decision")
+        if state.core_decision == "INCONCLUSIVE":
+            append_event(
+                events_path,
+                "verify_inconclusive",
+                {
+                    "reason": result.get("reason"),
+                    "result_source": envelope.get("result_source"),
+                    "failures": result.get("failures", []),
+                },
+            )
         state.status = TaskStatus.ANALYZING_EVIDENCE
         save_state(state)
 

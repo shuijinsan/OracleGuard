@@ -157,6 +157,7 @@ def verify(args: argparse.Namespace) -> int:
                 "elapsed_ms": result.elapsed_ms, "module_hash": result.module_hash,
                 "module_file": result.module_file, "node_ids": result.node_ids,
                 "failure_evidence": result.failure_evidence,
+                "junit_error": result.junit_error,
                 "junit_path": result.junit_path,
             }, ensure_ascii=False, indent=2), encoding="utf-8")
         status0[mid], status1[mid] = statuses["t0"], statuses["t1"]

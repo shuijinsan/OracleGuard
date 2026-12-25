@@ -67,6 +67,8 @@ class MutantEvidence(BaseModel):
     t1_failure_evidence: list[str] = Field(default_factory=list)
     t0_result_path: str | None = None
     t1_result_path: str | None = None
+    t0_junit_error: str | None = None
+    t1_junit_error: str | None = None
     error: str | None = None
 
 

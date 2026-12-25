@@ -121,18 +121,31 @@ def run_oracle_verify(
     stderr_log.write_text(proc.stderr, encoding="utf-8")
 
     result_path = out_dir / "verify_result.json"
+    run_manifest_path = out_dir / "run_manifest.json"
     result: dict[str, Any] | None = None
     result_error: str | None = None
+    result_source = "verify_result"
+
     if result_path.is_file():
         try:
             result = json.loads(result_path.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             result_error = f"verify_result.json unreadable: {type(exc).__name__}: {exc}"
+    elif run_manifest_path.is_file():
+        try:
+            result = json.loads(run_manifest_path.read_text(encoding="utf-8"))
+            result_source = "run_manifest"
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            result_error = f"run_manifest.json unreadable: {type(exc).__name__}: {exc}"
+    else:
+        result_error = "neither verify_result.json nor run_manifest.json was produced"
 
     return {
         "exit_code": proc.returncode,
         "run_dir": str(out_dir),
         "result_path": str(result_path) if result_path.is_file() else None,
+        "run_manifest_path": str(run_manifest_path) if run_manifest_path.is_file() else None,
+        "result_source": result_source if result is not None else None,
         "result": result,
         "result_error": result_error,
         "stdout_log_path": str(stdout_log),
@@ -162,6 +175,7 @@ def _read_side_evidence(run_dir: Path, mutant_id: str, side: str) -> dict[str, A
         "failures": data.get("failures"),
         "errors": data.get("errors"),
         "failure_evidence": [_truncate(str(x)) for x in data.get("failure_evidence", [])],
+        "junit_error": data.get("junit_error") or None,
     }
 
 
@@ -191,6 +205,8 @@ def get_mutant_evidence(run_dir: str | Path, mutant_id: str) -> MutantEvidence:
         t1_failure_evidence=t1.get("failure_evidence", []),
         t0_result_path=t0.get("result_path"),
         t1_result_path=t1.get("result_path"),
+        t0_junit_error=t0.get("junit_error"),
+        t1_junit_error=t1.get("junit_error"),
         error=error,
     )
 

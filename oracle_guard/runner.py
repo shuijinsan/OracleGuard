@@ -110,6 +110,7 @@ class RunResult:
     failure_evidence: list[str] = field(default_factory=list)
     junit_path: str = ""
     junit_bytes: bytes = b""
+    junit_error: str = ""
     workdir: str = ""
 
 
@@ -237,6 +238,7 @@ def run_suite(spec: RunSpec) -> RunResult:
     node_ids: list[str] = []
     failure_evidence: list[str] = []
     junit_ok = False
+    junit_error = ""
     jbytes = b""
     if junit.exists():
         jbytes = junit.read_bytes()
@@ -257,8 +259,9 @@ def run_suite(spec: RunSpec) -> RunResult:
                             failure_evidence.append(
                                 f"{node_name}:{call_type.get('value') if call_type is not None else f.get('type', '')}:{(f.get('message') or '')[:200]}")
                 junit_ok = tests > 0
-        except Exception:  # noqa: BLE001 - malformed XML must not become a KILL
+        except Exception as exc:  # noqa: BLE001 - malformed XML must not become a KILL
             junit_ok = False
+            junit_error = f"{type(exc).__name__}: {exc}"
 
     out_lower = (stdout + "\n" + stderr).lower()
     framework_error = any(marker in out_lower for marker in (
@@ -292,7 +295,8 @@ def run_suite(spec: RunSpec) -> RunResult:
         (stdout + "\n" + stderr)[-8000:], sha_file(module_path), spec.module_name,
         stdout=stdout, stderr=stderr, node_ids=node_ids,
         failure_evidence=failure_evidence,
-        junit_path=str(junit), junit_bytes=jbytes, workdir=str(wd),
+        junit_path=str(junit), junit_bytes=jbytes, junit_error=junit_error,
+        workdir=str(wd),
     )
 
 

@@ -130,6 +130,45 @@ def test_failed_run_detail_returns_error_logs_and_events(client):
     assert data["events"][0]["type"] == "verify_failed"
 
 
+def test_inconclusive_run_detail_reads_preflight_manifest(client):
+    base, repo = client
+    task_dir = repo / "agent_runs" / "og_inconclusive_1"
+    core_dir = task_dir / "core"
+    core_dir.mkdir(parents=True)
+    (task_dir / "task.json").write_text(
+        json.dumps(
+            {
+                "task_id": "og_inconclusive_1",
+                "status": "NEEDS_HUMAN",
+                "core_decision": "INCONCLUSIVE",
+                "repo_root": str(repo),
+                "manifest_path": "manifest.json",
+                "task_dir": str(task_dir),
+                "events_path": str(task_dir / "events.jsonl"),
+            }
+        ),
+        encoding="utf-8",
+    )
+    (core_dir / "run_manifest.json").write_text(
+        json.dumps(
+            {
+                "decision": "INCONCLUSIVE",
+                "reason": "baseline_preflight",
+                "preflight": {"t1": {"status": "ERROR", "tests": 1, "errors": 1}},
+                "excluded": {"t1_invalid": [{"id": "M012", "status": "ERROR"}]},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    status, _, body = _get(base, "/api/runs/og_inconclusive_1")
+    assert status == 200
+    data = json.loads(body)
+    assert data["core_result"]["reason"] == "baseline_preflight"
+    assert data["core_result"]["preflight"]["t1"]["errors"] == 1
+    assert data["core_result"]["excluded"]["t1_invalid"][0]["id"] == "M012"
+
+
 def test_diagnose_endpoint_calls_service(client, monkeypatch):
     base, repo = client
 

@@ -174,6 +174,8 @@ function roundHtml(r){const x=r.result||{};const logs=r.logs||{};
  <div class="kv"><div class="k">Core 决策</div><div>${esc(x.core_decision||"-")}</div><div class="k">Lost</div><div>${esc((x.lost||[]).join(", ")||"无")}</div>
  <div class="k">Gained</div><div>${esc((x.gained||[]).join(", ")||"无")}</div><div class="k">授权人</div><div>${esc(x.authorized_by||"-")}</div></div>
  ${x.error?`<pre class="code">${esc(x.error)}</pre>`:""}
+ ${x.reason?`<p class="hint">${esc(x.reason)}</p>`:""}
+ ${excludedHtml(x.excluded||{})}
  ${r.summary?`<pre class="code">${esc(r.summary)}</pre>`:""}
  ${logBlocks}
  <details><summary>查看修复 diff</summary><pre class="code">${esc(r.diff||"")}</pre></details>
@@ -228,8 +230,34 @@ async function loadMatrixEvidence(source,id){
    <div class="k">T1</div><div>${esc(e.t1_status)}；${esc(e.t1_tests??"-")} tests，${esc(e.t1_failures??"-")} failures</div></div>
    ${t0?`<pre class="code">${esc(t0)}</pre>`:'<p class="hint">T0 无失败断言文本。</p>'}
    ${t1?`<pre class="code">${esc(t1)}</pre>`:'<p class="hint">T1 无失败断言文本；若状态为 SURVIVED，表示新测试未抓住该错误。</p>'}
+   ${(e.t0_junit_error||e.t1_junit_error)?`<div class="kv"><div class="k">XML 证据异常</div><div>${esc([e.t0_junit_error,e.t1_junit_error].filter(Boolean).join("；"))}</div></div>`:""}
   </div>`;
  }catch(err){panel.innerHTML='<div class="evidence-pop">证据读取失败：'+esc(err.message)+"</div>"}
+}
+function formatInvalidItem(x){return typeof x==="string"?x:`${x.id||"未知样本"}（${x.status||"状态缺失"}）`}
+function excludedHtml(excluded){
+ const groups=[["t0_invalid","T0 异常"],["t1_invalid","T1 异常"],["missing_in_either","结果缺失"],["extra_ids","额外 ID"]];
+ const blocks=groups.map(([key,label])=>{const items=excluded?.[key]||[];return items.length?`<div class="kv"><div class="k">${label}</div><div>${esc(items.map(formatInvalidItem).join("，"))}</div></div>`:""}).join("");
+ return blocks?`<details><summary>查看无效/缺失样本明细</summary>${blocks}</details>`:"";
+}
+function attentionHtml(d){
+ const t=d.task||{},c=d.core_result||{},g=d.diagnosis||{};
+ if(t.status==="FAILED")return "";
+ const excluded=g.excluded&&Object.keys(g.excluded).length?g.excluded:(c.excluded||{});
+ const invalidCount=["t0_invalid","t1_invalid","missing_in_either"].reduce((n,k)=>n+(excluded[k]||[]).length,0);
+ const show=t.status==="NEEDS_HUMAN"||t.core_decision==="INCONCLUSIVE"||c.decision==="INCONCLUSIVE"||invalidCount>0||c.reason==="baseline_preflight";
+ if(!show)return "";
+ const preflight=c.preflight||{};
+ const pfBlock=Object.entries(preflight).map(([side,p])=>`<div class="kv"><div class="k">${side.toUpperCase()} 基线预检</div><div>${esc(p.status||"-")}；tests=${esc(p.tests??"-")}，failures=${esc(p.failures??"-")}，errors=${esc(p.errors??"-")}，exit=${esc(p.exit_code??"-")}</div></div>`).join("");
+ const failures=(c.failures||[]).map(x=>`<div>${esc(x)}</div>`).join("");
+ return `<div class="section round" style="border-color:#fedf89;background:var(--warn-bg)">
+  <h3>验收证据不完整，Core 未形成通过/回归结论</h3>
+  <p>${esc(c.reason||g.explanation?.summary||"存在异常、超时、坏 XML、缺失结果或样本集合不一致；这些样本不会被计为 KILLED/SURVIVED。")}</p>
+  ${failures?`<pre class="code">${failures}</pre>`:""}
+  ${pfBlock}
+  ${excludedHtml(excluded)}
+  <p class="hint">请先修复基线测试、Manifest 绑定或执行环境，再使用同一冻结范围复跑；不能把 INCONCLUSIVE 当作通过。</p>
+ </div>`;
 }
 function failureHtml(d){
  const t=d.task||{}; if(t.status!=="FAILED"&&!t.error)return "";
@@ -255,6 +283,7 @@ function renderDetail(d){detailData=d;const t=d.task||{},g=d.diagnosis||{},score
    <a class="ghost" href="/api/runs/${encodeURIComponent(t.task_id)}/report?format=json">导出 JSON 证据</a>
  </div>
  ${failureHtml(d)}
+ ${attentionHtml(d)}
  <div class="cards" style="margin-top:14px">${metric("T0 分数",pct(score.t0))}${metric("当前 T1 分数",pct(score.t1))}${metric("Lost",(g.lost||[]).length)}${metric("Gained",(g.gained||[]).length)}</div>
  <div class="row"><span class="pill red">Lost: ${esc((g.lost||[]).join(", ")||"无")}</span><span class="pill green">Gained: ${esc((g.gained||[]).join(", ")||"无")}</span><span class="pill blue">Retained: ${esc((g.retained||[]).join(", ")||"无")}</span></div>
  ${matrixSectionHtml(d)}
@@ -295,6 +324,16 @@ class HttpError(RuntimeError):
 
 def _read_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _read_optional_json(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
 
 
 def _read_text(path: Path) -> str:
@@ -378,8 +417,13 @@ def get_run_detail(repo: Path, task_id: str) -> dict[str, Any]:
                 events.append(json.loads(line))
             except json.JSONDecodeError:
                 continue
+    core_result = _read_optional_json(task_dir / "core" / "verify_result.json")
+    if core_result is None:
+        core_result = _read_optional_json(task_dir / "core" / "run_manifest.json")
+
     return {
         "task": _read_json(task_path),
+        "core_result": core_result,
         "diagnosis": _read_json(task_dir / "diagnosis.json") if (task_dir / "diagnosis.json").is_file() else None,
         "repair_task_markdown": _read_text(task_dir / "repair_task.md"),
         "summary_markdown": _read_text(task_dir / "summary.md"),
