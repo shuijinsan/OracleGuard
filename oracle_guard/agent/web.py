@@ -166,11 +166,16 @@ function evidenceTable(items){if(!items||!items.length)return '<p class="muted">
  <td class="mono">${esc(e.mutant_id)}</td><td>${esc(e.t0_status)}<br><span class="hint">${e.t0_tests??"-"} tests / ${e.t0_failures??"-"} fail</span></td>
  <td>${esc(e.t1_status)}<br><span class="hint">${e.t1_tests??"-"} tests / ${e.t1_failures??"-"} fail</span></td>
  <td><pre class="code">${esc((e.t0_failure_evidence||[]).concat(e.t1_failure_evidence||[]).slice(0,4).join("\n"))}</pre></td></tr>`).join("")}</tbody></table>`}
-function roundHtml(r){const x=r.result||{};return `<div class="round"><h4>第 ${esc(r.round)} 轮 <span class="pill ${statusClass(x.status)}">${esc(x.status||"")}</span>
+function roundHtml(r){const x=r.result||{};const logs=r.logs||{};
+ const logBlocks=[["超时日志",logs.timeout],["stderr",logs.stderr],["stdout",logs.stdout]].filter(([,v])=>v&&v.trim())
+  .map(([label,v])=>`<details><summary>${label}</summary><pre class="code">${esc(v)}</pre></details>`).join("");
+ return `<div class="round"><h4>第 ${esc(r.round)} 轮 <span class="pill ${statusClass(x.status)}">${esc(x.status||"")}</span>
  <span class="pill ${x.core_exit_code===0?"green":"red"}">exit ${esc(x.core_exit_code??"-")}</span></h4>
  <div class="kv"><div class="k">Core 决策</div><div>${esc(x.core_decision||"-")}</div><div class="k">Lost</div><div>${esc((x.lost||[]).join(", ")||"无")}</div>
  <div class="k">Gained</div><div>${esc((x.gained||[]).join(", ")||"无")}</div><div class="k">授权人</div><div>${esc(x.authorized_by||"-")}</div></div>
+ ${x.error?`<pre class="code">${esc(x.error)}</pre>`:""}
  ${r.summary?`<pre class="code">${esc(r.summary)}</pre>`:""}
+ ${logBlocks}
  <details><summary>查看修复 diff</summary><pre class="code">${esc(r.diff||"")}</pre></details>
  <details><summary>查看授权 JSON</summary><pre class="code">${esc(JSON.stringify(r.authorization||{},null,2))}</pre></details></div>`}
 function currentMatrix(){const ms=detailData?.matrices||[];return ms.find(x=>x.key===matrixState.key)||ms[0]||null}
@@ -275,7 +280,7 @@ async function diagnose(){const btn=$("diagnoseBtn");btn.disabled=true;$("runHin
  const ok=!["FAILED","NEEDS_HUMAN"].includes(s.status);toast((ok?"诊断完成：":"诊断未完成：")+s.status+(s.error?"；"+s.error:""),ok);currentId=s.task_id;await loadRuns(s.task_id)}catch(e){toast(e.message,false)}finally{btn.disabled=false;$("runHint").textContent=""}}
 async function repairRun(id){const btn=$("repairBtn");btn.disabled=true;btn.textContent="复跑中，请稍候…";
  try{const r=await api(`/api/runs/${encodeURIComponent(id)}/repair`,{method:"POST",body:JSON.stringify({authorized_by:$("authBy").value,authorization_note:$("authNote").value,authorize:true})});
- toast("修复复验完成："+r.status);await loadRuns(id)}catch(e){toast(e.message,false);btn.disabled=false;btn.textContent="授权并复跑"}}
+ const ok=!["FAILED","NEEDS_HUMAN","REPAIR_BUDGET_EXHAUSTED"].includes(r.status);toast((ok?"修复复验完成：":"修复复验未通过：")+r.status+(r.error?"；"+r.error:""),ok);await loadRuns(id)}catch(e){toast(e.message,false);btn.disabled=false;btn.textContent="授权并复跑"}}
 $("diagnoseBtn").onclick=diagnose;$("preflightBtn").onclick=preflight;loadRuns().catch(e=>toast(e.message,false));
 </script>
 </body></html>
@@ -350,6 +355,11 @@ def _rounds(task_dir: Path) -> list[dict[str, Any]]:
                 "authorization": _read_json(authorization_path) if authorization_path.is_file() else None,
                 "summary": _read_text(directory / "repair_summary.md"),
                 "diff": _read_text(directory / "repair.diff"),
+                "logs": {
+                    "stdout": _read_log_tail(directory / "verify.stdout.log"),
+                    "stderr": _read_log_tail(directory / "verify.stderr.log"),
+                    "timeout": _read_log_tail(directory / "verify.timeout.log"),
+                },
             }
         )
     return items

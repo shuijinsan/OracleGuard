@@ -18,7 +18,13 @@ from pydantic import BaseModel, Field
 
 from ..integrity import file_sha
 from .contracts import TaskState, TaskStatus, utc_now
-from .guard_tools import AgentToolError, collect_lost_evidence, resolve_within, run_oracle_verify
+from .guard_tools import (
+    AgentToolError,
+    VerifyTimeoutError,
+    collect_lost_evidence,
+    resolve_within,
+    run_oracle_verify,
+)
 from .storage import append_event, read_json, save_state, write_json
 
 
@@ -57,6 +63,7 @@ class RepairResult(BaseModel):
     retained: list[str] = Field(default_factory=list)
     mutation_score: dict[str, float] = Field(default_factory=dict)
     evidence_available: bool = False
+    error: str | None = None
     created_utc: str = Field(default_factory=utc_now)
 
 
@@ -154,6 +161,8 @@ def _render_repair_summary(result: RepairResult) -> str:
         f"- Core 原始输出：`{result.verify_dir}`",
         "",
     ]
+    if result.error:
+        lines.extend(["## 执行错误", "", result.error, ""])
     if result.status == TaskStatus.REPAIR_VERIFIED:
         lines.extend(
             [
@@ -275,18 +284,55 @@ def apply_authorized_repair(
     save_state(state)
 
     verify_dir = round_dir / "verify"
-    envelope = run_oracle_verify(
-        repo_root=repo,
-        manifest_path=manifest_path,
-        run_dir=verify_dir,
-        timeout_s=timeout_s,
-    )
-    result = envelope.get("result")
-    if result is None:
+    verify_error: str | None = None
+    envelope: dict[str, Any] = {}
+    try:
+        envelope = run_oracle_verify(
+            repo_root=repo,
+            manifest_path=manifest_path,
+            run_dir=verify_dir,
+            timeout_s=timeout_s,
+        )
+    except VerifyTimeoutError as exc:
+        verify_error = str(exc)
+
+    result = envelope.get("result") if not verify_error else None
+    if not verify_error and result is None:
+        verify_error = envelope.get("result_error") or (
+            "repair verification produced a missing or unreadable verify_result.json"
+        )
+
+    if verify_error:
+        failed_result = RepairResult(
+            task_id=state.task_id,
+            round=next_round,
+            status=TaskStatus.FAILED,
+            authorized_by=authorized_by,
+            original_t1_path=original_t1_rel,
+            original_t1_sha256=original_t1_sha,
+            repaired_source_path=str(repaired_source),
+            candidate_path=str(candidate_path),
+            candidate_sha256=candidate_sha,
+            diff_path=str(diff_path),
+            authorization_path=str(authorization_path),
+            repair_manifest_path=str(manifest_path),
+            verify_dir=str(verify_dir),
+            core_exit_code=envelope.get("exit_code"),
+            error=verify_error,
+        )
+        write_json(round_dir / "repair_result.json", failed_result)
+        (round_dir / "repair_summary.md").write_text(
+            _render_repair_summary(failed_result), encoding="utf-8"
+        )
         state.status = TaskStatus.FAILED
-        state.error = "repair verification produced no verify_result.json"
+        state.error = verify_error
+        append_event(
+            Path(state.events_path),
+            "repair_failed",
+            {"round": next_round, "error": verify_error},
+        )
         save_state(state)
-        raise AgentToolError(state.error)
+        return failed_result
 
     remaining_lost = list(result.get("lost", []))
     evidence = collect_lost_evidence(result, verify_dir) if remaining_lost else []

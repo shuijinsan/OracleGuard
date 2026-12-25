@@ -129,6 +129,68 @@ def test_authorized_repair_derives_manifest_and_records_audit(tmp_path: Path, mo
     assert saved_state["repair_round"] == 1
 
 
+def test_repair_invalid_result_is_persisted_as_failed(tmp_path: Path, monkeypatch):
+    state, _ = _prepare_task(tmp_path, monkeypatch)
+    repaired = tmp_path / "repaired_test.py"
+    repaired.write_text("def test_restored():\n    assert True\n", encoding="utf-8")
+
+    def broken_verify(*, repo_root, manifest_path, run_dir, timeout_s):
+        Path(run_dir).mkdir(parents=True, exist_ok=True)
+        return {
+            "exit_code": 2,
+            "result": None,
+            "result_error": "verify_result.json unreadable: JSONDecodeError",
+        }
+
+    monkeypatch.setattr(repair_service, "run_oracle_verify", broken_verify)
+    result = repair_service.apply_authorized_repair(
+        repo_root=tmp_path,
+        task_dir=state.task_dir,
+        repaired_file=repaired,
+        authorized_by="local-user",
+        authorize=True,
+    )
+
+    assert result.status == TaskStatus.FAILED
+    assert "JSONDecodeError" in result.error
+    round_dir = Path(result.candidate_path).parent
+    saved_round = json.loads((round_dir / "repair_result.json").read_text(encoding="utf-8"))
+    assert saved_round["status"] == "FAILED"
+    assert (round_dir / "repair_summary.md").is_file()
+
+    saved_state = json.loads(Path(state.task_dir, "task.json").read_text(encoding="utf-8"))
+    assert saved_state["status"] == "FAILED"
+    events = [
+        json.loads(line)
+        for line in Path(state.task_dir, "events.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert any(event.get("type") == "repair_failed" for event in events)
+
+
+def test_repair_timeout_is_persisted_as_failed(tmp_path: Path, monkeypatch):
+    state, _ = _prepare_task(tmp_path, monkeypatch)
+    repaired = tmp_path / "repaired_test.py"
+    repaired.write_text("def test_restored():\n    assert True\n", encoding="utf-8")
+
+    def timeout_verify(**kwargs):
+        raise repair_service.VerifyTimeoutError("repair verify timed out after 1s")
+
+    monkeypatch.setattr(repair_service, "run_oracle_verify", timeout_verify)
+    result = repair_service.apply_authorized_repair(
+        repo_root=tmp_path,
+        task_dir=state.task_dir,
+        repaired_file=repaired,
+        authorized_by="local-user",
+        authorize=True,
+        timeout_s=1,
+    )
+
+    assert result.status == TaskStatus.FAILED
+    assert "timed out" in result.error
+    saved_state = json.loads(Path(state.task_dir, "task.json").read_text(encoding="utf-8"))
+    assert saved_state["status"] == "FAILED"
+
+
 def test_repair_requires_explicit_authorization(tmp_path: Path, monkeypatch):
     state, _ = _prepare_task(tmp_path, monkeypatch)
     repaired = tmp_path / "repaired_test.py"

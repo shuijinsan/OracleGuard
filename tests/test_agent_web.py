@@ -86,6 +86,7 @@ def test_run_detail_reads_diagnosis_and_rounds(client):
         json.dumps({"round": 1, "status": "REPAIR_VERIFIED", "lost": []}), encoding="utf-8"
     )
     (round_dir / "repair.diff").write_text("+ restored case", encoding="utf-8")
+    (round_dir / "verify.stderr.log").write_text("repair stderr evidence\n", encoding="utf-8")
 
     status, _, body = _get(base, "/api/runs/og_demo_1")
     assert status == 200
@@ -93,6 +94,7 @@ def test_run_detail_reads_diagnosis_and_rounds(client):
     assert data["task"]["task_id"] == "og_demo_1"
     assert data["diagnosis"]["gained"] == ["M006"]
     assert data["rounds"][0]["diff"] == "+ restored case"
+    assert "repair stderr evidence" in data["rounds"][0]["logs"]["stderr"]
 
 
 def test_failed_run_detail_returns_error_logs_and_events(client):
