@@ -69,6 +69,15 @@ Web 授权修复入口（`POST /api/tasks/<task_id>/repair`）已切换到图运
 
 唯一未命中用例 C009 的目标记录只有 `OBSERVED` 证据，把门槛放宽到 `OBSERVED` 后 keyword/hybrid 均升到 1.000——这说明证据门槛真实生效，而不是排序失效。该结果同时说明：此规模下关键词检索已饱和，没有证据支持引入向量检索；用例集很小，只用于相对比较，不能当作模型效果或业务收益。
 
+## 评测工作台（A009 slice 3）
+
+仪表盘“Agent 评测”页（截图 `docs/agent/screenshots/15-eval-workbench.png`）把上面的离线评测搬到网页：选择 `eval/agent_behavior_cases.json` 后点击“运行离线评测”，后端 `POST /api/eval/run` 调用同一个 `run_offline_eval`，返回路由、轨迹策略、工具安全三项指标和逐条用例的期望与实际。
+
+- 接口：`GET /api/eval/cases`（列出带 `route_cases`/`trajectory_cases` 的用例文件）、`POST /api/eval/run`（可选 `case_path`，越界或非 `.json` 返回 400）。
+- 当前基线：路由 15/15、轨迹策略 6/6、工具安全通过，共 21 条用例；两次连续运行结果完全一致（`tests/test_agent_web_eval.py::test_eval_run_is_deterministic`）。
+- 页面同时显示证据边界文案：这是规则与契约层面的回归门禁，不是大模型 benchmark，也不能据此推断线上成功率。
+- 浏览器验证：`python e2e/eval_workbench_walkthrough.py`（本机 Edge headless）8/8 通过，覆盖页面打开、用例文件加载、真实运行、指标渲染、21 行用例表、零失败、截图与控制台无错误。
+
 ## 边界
 
 本评测是离线规则与回放评测，不代表真实 LLM 通过率、offer 概率或线上效果。真实模型 Eval 需固定模型版本、Prompt、样本、温度、成本预算和人工复核标准后单独执行。

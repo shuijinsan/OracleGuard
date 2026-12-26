@@ -145,6 +145,7 @@ details.disclosure>summary{cursor:pointer;font-weight:750}
     <button role="tab" id="tab-verify" aria-controls="view-verify" aria-selected="false" onclick="showView('verify')">质量验收</button>
     <button role="tab" id="tab-runs" aria-controls="view-runs" aria-selected="false" onclick="showView('runs')">任务记录</button>
     <button role="tab" id="tab-jobs" aria-controls="view-jobs" aria-selected="false" onclick="showView('jobs')">后台任务</button>
+    <button role="tab" id="tab-eval" aria-controls="view-eval" aria-selected="false" onclick="showView('eval')">Agent 评测</button>
     <button role="tab" id="tab-about" aria-controls="view-about" aria-selected="false" onclick="showView('about')">原理与评估</button>
   </div>
 </nav>
@@ -317,6 +318,36 @@ details.disclosure>summary{cursor:pointer;font-weight:750}
   </div>
 </section>
 
+<section id="view-eval" class="view" role="tabpanel" aria-labelledby="tab-eval">
+  <div class="card">
+    <h2>Agent 评测：路由、轨迹策略与工具安全</h2>
+    <p class="muted">这里运行仓库自带的确定性离线评测集：路由用例检查 Supervisor 在给定状态下会选哪个节点，轨迹用例检查策略约束（例如未授权不得进入补丁应用），工具安全检查注册表里的写工具是否都要求审批。全程离线、无网络、不调用任何模型。</p>
+    <p class="hint">证据边界：这是规则与契约层面的回归门禁，不是大模型 benchmark，也不能据此推断线上成功率。</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">
+      <div>
+        <label class="fld" for="evalSuite">用例文件</label>
+        <select class="txt" id="evalSuite"></select>
+      </div>
+    </div>
+    <div class="hero-actions" style="margin-top:12px">
+      <button class="btn primary" id="runEvalBtn" onclick="runEval()">运行离线评测</button>
+      <button class="btn" onclick="loadEvalSuites()">刷新用例文件</button>
+    </div>
+    <p class="muted" id="evalVerdict" style="margin-top:12px">尚未运行。点击“运行离线评测”得到当前基线。</p>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h2>评测指标</h2>
+    <div class="metrics" id="evalMetrics">
+      <div class="metric"><div class="k">路由用例</div><div class="v">—</div></div>
+      <div class="metric"><div class="k">轨迹策略</div><div class="v">—</div></div>
+      <div class="metric"><div class="k">工具安全</div><div class="v">—</div></div>
+      <div class="metric"><div class="k">用例总数</div><div class="v">—</div></div>
+    </div>
+    <h3 style="margin-top:16px">用例明细</h3>
+    <div id="evalCases"><p class="hint">运行后列出每条用例的期望与实际。</p></div>
+  </div>
+</section>
+
 <section id="view-about" class="view" role="tabpanel" aria-labelledby="tab-about">
   <div class="card">
     <h2>原理、评估与项目文档</h2>
@@ -381,6 +412,7 @@ function showView(name,opts={}){
   if(detailData)renderActiveDetail();else if(name==="runs")renderRunList();
  }
  if(name==="jobs")loadJobs();
+ if(name==="eval")loadEvalSuites();
 }
 async function api(path,options){
  const r=await fetch(path,{headers:{"Content-Type":"application/json"},...options});
@@ -821,6 +853,13 @@ async function submitJob(){
   await loadJobs();watchJob(job.job_id);
  }catch(e){toast("提交失败："+e.message,false)}
 }
+async function resumeJob(jobId){
+ try{
+  const job=await api("/api/jobs/"+encodeURIComponent(jobId)+"/resume",{method:"POST",body:JSON.stringify({reason:"从页面重新入队"})});
+  toast("已重新入队："+job.job_id,true);
+  await loadJobs();await watchJob(job.job_id);
+ }catch(e){toast("续跑失败："+e.message,false)}
+}
 function stopJobWatch(){if(jobTimer){clearInterval(jobTimer);jobTimer=null}if(jobStream){jobStream.close();jobStream=null}jobStreamTask=null}
 function attachTaskStream(taskId){
  if(jobStreamTask===taskId&&jobStream)return;
@@ -850,7 +889,9 @@ async function watchJob(jobId){
     <div><span class="k">关联验收任务</span><span class="v">${job.task_id?`<a href="#runs" onclick="selectRun('${esc(job.task_id)}')">${esc(job.task_id)}</a>`:"—"}</span></div>
     <div><span class="k">幂等键</span><span class="v">${esc(job.idempotency_key||"—")}</span></div>
     <div><span class="k">开始 / 结束</span><span class="v">${esc((job.started_at||"—").slice(11,19))} / ${esc((job.finished_at||"—").slice(11,19))}</span></div>
-    <div><span class="k">验收任务状态</span><span class="v">${esc(T("task_status",job.note)||job.note||job.error||"—")}</span></div></div>`;
+    <div><span class="k">验收任务状态</span><span class="v">${esc(T("task_status",job.note)||job.note||job.error||"—")}</span></div>
+    ${job.resumed_from?`<div><span class="k">续跑来源</span><span class="v">${esc(job.resumed_from)}（第 ${esc(String(job.resume_count||1))} 次续跑）</span></div>`:""}</div>
+    ${["FAILED","CANCELLED","INTERRUPTED"].includes(job.status)?`<div style="margin-top:12px"><button class="btn" onclick="resumeJob('${esc(job.job_id)}')">重新入队（续跑）</button><span class="hint" style="margin-left:10px">以原配置重新执行一次，生成新的任务编号并记录续跑来源。</span></div>`:""}`;
    if(job.task_id)attachTaskStream(job.task_id);
    if(["SUCCEEDED","FAILED","CANCELLED","INTERRUPTED"].includes(job.status)){if(jobTimer){clearInterval(jobTimer);jobTimer=null}loadJobs().catch(()=>{});loadRuns().catch(()=>{})}
   }catch(e){box.innerHTML='<p class="hint">读取失败：'+esc(e.message)+'</p>';if(jobTimer){clearInterval(jobTimer);jobTimer=null}}
@@ -858,7 +899,41 @@ async function watchJob(jobId){
  await tick();
  if(!jobTimer)jobTimer=setInterval(tick,1500);
 }
-const VIEWS=["home","quick","verify","runs","jobs","about"];
+let evalSuites=[],evalReport=null;
+const fmtEval=v=>typeof v==="string"?v:JSON.stringify(v);
+async function loadEvalSuites(){
+ try{
+  const data=await api("/api/eval/cases");evalSuites=data.cases||[];
+  const sel=$("evalSuite");if(!sel)return;
+  sel.innerHTML=evalSuites.map(s=>`<option value="${esc(s.path)}">${esc(s.path)} · 路由 ${s.route_cases} 条 / 轨迹 ${s.trajectory_cases} 条</option>`).join("");
+ }catch(e){toast(e.message,false)}
+}
+async function runEval(){
+ const btn=$("runEvalBtn"),verdict=$("evalVerdict");
+ const sel=$("evalSuite");const casePath=sel?sel.value:"";
+ if(btn){btn.disabled=true}
+ if(verdict)verdict.textContent="正在运行离线评测，通常不到一秒…";
+ try{
+  evalReport=await api("/api/eval/run",{method:"POST",body:JSON.stringify({case_path:casePath})});
+  renderEval();
+ }catch(e){if(verdict)verdict.textContent="评测失败："+e.message;toast(e.message,false)}
+ finally{if(btn)btn.disabled=false}
+}
+function renderEval(){
+ const r=evalReport,verdict=$("evalVerdict"),metrics=$("evalMetrics"),box=$("evalCases");
+ if(!r||!metrics||!box)return;
+ const route=r.route||{},traj=r.trajectory||{},safety=r.tool_safety||{};
+ metrics.innerHTML=[
+  `<div class="metric"><div class="k">路由用例</div><div class="v">${route.passed||0}/${route.total||0}</div></div>`,
+  `<div class="metric"><div class="k">轨迹策略</div><div class="v">${traj.passed||0}/${traj.total||0}</div></div>`,
+  `<div class="metric"><div class="k">工具安全</div><div class="v" style="color:${safety.passed?"var(--ok)":"var(--bad)"}">${safety.passed?"通过":"失败"}</div></div>`,
+  `<div class="metric"><div class="k">用例总数</div><div class="v">${(r.cases||[]).length}</div></div>`
+ ].join("");
+ const rows=(r.cases||[]).map(c=>`<tr><td>${esc(c.id||"")}</td><td style="white-space:nowrap">${c.kind==="route"?"路由":"轨迹"}</td><td>${esc(c.title||"")}</td><td><span class="pill ${c.passed?"green":"red"}">${c.passed?"通过":"失败"}</span></td><td><code>${esc(fmtEval(c.actual))}</code></td><td>${c.passed?"":esc((c.reasons||[]).join("；"))}</td></tr>`).join("");
+ box.innerHTML=rows?`<table class="compare"><thead><tr><th>用例</th><th>类型</th><th>说明</th><th>结果</th><th>实际</th><th>原因</th></tr></thead><tbody>${rows}</tbody></table>`:"<p class='hint'>本次没有用例。</p>";
+ if(verdict)verdict.textContent=`结果：${r.all_passed?"全部通过":"存在失败"}｜用例 ${(r.cases||[]).length} 条｜文件 ${r.case_path}｜生成于 ${r.generated_at}。${r.evidence_note||""}`;
+}
+const VIEWS=["home","quick","verify","runs","jobs","eval","about"];
 function routeFromHash(){const h=(location.hash||"#home").slice(1).split("?")[0];return VIEWS.includes(h)?h:"home"}
 window.addEventListener("hashchange",()=>showView(routeFromHash(),{fromHash:true}));
 async function loadManifests(){

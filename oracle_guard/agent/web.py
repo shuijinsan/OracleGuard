@@ -21,9 +21,9 @@ from uuid import uuid4
 from .agent_service import run_diagnosis
 from .contracts import ExecutionBudget, TaskStatus
 from .diagnosis_agent import ProviderConfigurationError
-from .evaluation import build_task_trajectory
+from .evaluation import build_task_trajectory, run_offline_eval
 from .graph.web_repair import run_authorized_repair_via_graph
-from .jobs import JobNotFound, JobRunner
+from .jobs import JobNotFound, JobNotResumable, JobRunner
 from .knowledge import MODES as KNOWLEDGE_MODES
 from .knowledge import KnowledgeStore, load_records, search as search_knowledge
 from .guard_tools import AgentToolError, resolve_within
@@ -352,6 +352,56 @@ def knowledge_payload(
     }
 
 
+def list_eval_case_files(repo: Path) -> list[dict[str, Any]]:
+    """List the offline evaluation case files shipped under eval/."""
+
+    items: list[dict[str, Any]] = []
+    for path in sorted((repo / "eval").glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        route_cases = data.get("route_cases")
+        trajectory_cases = data.get("trajectory_cases")
+        route_count = len(route_cases) if isinstance(route_cases, list) else 0
+        trajectory_count = len(trajectory_cases) if isinstance(trajectory_cases, list) else 0
+        if not route_count and not trajectory_count:
+            continue
+        items.append(
+            {
+                "path": path.relative_to(repo).as_posix(),
+                "schema_version": str(data.get("schema_version") or ""),
+                "description": str(data.get("description") or ""),
+                "route_cases": route_count,
+                "trajectory_cases": trajectory_count,
+            }
+        )
+    return items
+
+
+def run_eval_api(repo: Path, body: dict[str, Any]) -> dict[str, Any]:
+    """Run the deterministic offline evaluation and return its report."""
+
+    case_path = str(body.get("case_path") or "").strip()
+    resolved = "eval/agent_behavior_cases.json"
+    if case_path:
+        candidate = resolve_within(repo, case_path)
+        if candidate.suffix != ".json" or not candidate.is_file():
+            raise HttpError(400, f"case_path must be an existing .json file: {case_path}")
+        resolved = candidate.relative_to(repo).as_posix()
+    report = run_offline_eval(repo, case_path=resolved)
+    payload = report.to_dict()
+    payload["case_path"] = resolved
+    payload["generated_at"] = datetime.now(timezone.utc).isoformat()
+    payload["evidence_note"] = (
+        "确定性离线评测：路由由规则函数判定，轨迹为策略用例，工具安全为注册表契约检查；"
+        "不调用任何大模型，不代表模型通过率或线上成功率。"
+    )
+    return payload
+
+
 def job_runner(repo: Path) -> JobRunner:
     """Return the process-wide background job runner for one repository."""
 
@@ -511,6 +561,8 @@ def make_handler(repo: Path):
                         since=int(params.get("since", ["0"])[0] or 0),
                         timeout_s=min(float(params.get("timeout_s", ["20"])[0] or 20), 30.0),
                     )
+                elif path == "/api/eval/cases":
+                    self._send_json(200, {"cases": list_eval_case_files(repo)})
                 elif path == "/api/knowledge":
                     params = parse_qs(parsed.query)
                     self._send_json(
@@ -583,6 +635,15 @@ def make_handler(repo: Path):
                     self._send_json(200, runtime_preflight_api(repo, body))
                 elif match := re.fullmatch(r"/api/runs/([A-Za-z0-9_-]+)/repair", path):
                     self._send_json(200, repair(repo, match.group(1), body))
+                elif path == "/api/eval/run":
+                    self._send_json(200, run_eval_api(repo, body))
+                elif resume_match := re.fullmatch(
+                    r"/api/jobs/([A-Za-z0-9_-]+)/resume", path
+                ):
+                    record = job_runner(repo).resume(
+                        resume_match.group(1), reason=str(body.get("reason") or "").strip()
+                    )
+                    self._send_json(202, record)
                 elif path == "/api/jobs":
                     if not str(body.get("manifest") or "").strip():
                         raise HttpError(400, "manifest is required for a background diagnosis job")
@@ -597,6 +658,10 @@ def make_handler(repo: Path):
                     self._send_json(404, {"error": "not found"})
             except HttpError as exc:
                 self._send_json(exc.status, {"error": str(exc)})
+            except JobNotFound as exc:
+                self._send_json(404, {"error": f"job not found: {exc}"})
+            except JobNotResumable as exc:
+                self._send_json(409, {"error": str(exc)})
             except (AgentToolError, ProviderConfigurationError) as exc:
                 self._send_json(400, {"error": str(exc)})
             except Exception as exc:  # noqa: BLE001 - local API boundary

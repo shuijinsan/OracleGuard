@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-26 后台任务面板与 SSE 前端接入（1.18）
-> 当前阶段：**Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、轨迹面板、Web 授权修复走图运行时（SQLite checkpoint）、单机异步 Job、跨任务记忆与检索对照、SSE 任务事件流、后台任务面板；全量 163 项测试通过、HTTP+真实 Core 端到端 10/10、Job 冒烟 9/9、SSE 真实回放 20 事件通过；Docker Compose、完整 Eval 工作台、自动续跑与真实模型动态补丁待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
+> 最后更新：2026-12-26 Agent 评测工作台与 Job 续跑（1.19）
+> 当前阶段：**Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、轨迹面板、Web 授权修复走图运行时（SQLite checkpoint）、单机异步 Job、跨任务记忆与检索对照、SSE 任务事件流、后台任务面板、Job 续跑、Agent 评测工作台；全量 172 项测试通过、HTTP+真实 Core 端到端 10/10、Job 冒烟 9/9、SSE 真实回放 20 事件通过、浏览器 E2E 10/10（后台任务含续跑）与 8/8（评测工作台）；FastAPI 迁移、Docker Compose、分布式队列与真实模型动态补丁待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
 > 分支：`agent-mvp`
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -138,6 +138,14 @@
 - 术语复用：任务状态的内部枚举经既有 `terminology` 映射显示为业务中文（如 `AWAITING_REPAIR_AUTHORIZATION` → “等待确认修复方案”）。
 - 验证：新增 `e2e/jobs_panel_walkthrough.py`（Playwright + 本机 Edge，headless）：打开“后台任务”页、真实提交一次后台验收、等待 `SUCCEEDED`、校验关联任务链接与 SSE 事件 ≥3 条、截图 `docs/agent/screenshots/14-jobs-panel.png`、断言无控制台错误，7/7 通过（任务 `og_20261226T083108Z`）；Dashboard 内嵌 JS 通过 `node --check`；全量 `pytest -q tests` 163 项通过。
 - 未完成边界：任务详情页（“任务记录”）仍走轮询，未统一到 SSE；“后台任务”页只支持 `diagnose` 类 Job，修复类仍走同步 HTTP。
+
+## 1.19 Agent 评测工作台与 Job 续跑（2026-12-26，A009 slice 3 / A008 slice 4）
+
+- **评测工作台**：新增 `GET /api/eval/cases`（列出 `eval/` 下带 `route_cases`/`trajectory_cases` 的用例文件）与 `POST /api/eval/run`（复用 `run_offline_eval`，返回路由/轨迹策略/工具安全三项指标、逐条用例期望与实际、`generated_at` 与证据边界说明）。路径参数经 `resolve_within` 限制在仓库内，非 `.json`、不存在、越界一律 400。前端新增“Agent 评测”页：选择用例文件、一键运行、指标卡与 21 条用例明细表（`14-jobs-panel.png` 同级的 `15-eval-workbench.png`）。
+- **Job 续跑**：`JobRunner.resume(job_id)` 只接受 `FAILED`/`CANCELLED`/`INTERRUPTED`，以原 `payload` 新建记录并写入 `resumed_from`、`resume_count`、继承 `attempts`，幂等键变为 `<原键>#resume<n>` 以免复用已终态记录；运行中与已成功任务直接拒绝（`JobNotResumable`）。接口 `POST /api/jobs/<id>/resume` 返回 202，未知 job 404，不可续跑 409。前端在失败/取消/中断任务详情页出现“重新入队（续跑）”，并显示续跑来源。
+- **诚实边界（写进接口与页面）**：Job 续跑是“同一配置重新执行”，不恢复 Worker 内存；带 SQLite checkpoint 的图任务由 `graph/web_repair.py` 负责断点续跑，两条路径不互相冒充。评测工作台是规则与契约回归门禁，不是大模型 benchmark。
+- **验证**：新增 `tests/test_agent_web_eval.py`（6 项）与 `tests/test_agent_jobs.py` 续跑 3 项，全量 `pytest -q tests` **172 项通过**；`e2e/eval_workbench_walkthrough.py`（真实 Edge headless）8/8 通过，`e2e/jobs_panel_walkthrough.py` 扩展续跑切片后 10/10 通过（真实 Core 任务 `og_20261226T084435Z`，续跑来源 `job_30a86d9b937540a4`）。
+- **未做**：FastAPI 迁移、Dockerfile/Compose（本机无 Docker，无法验证）、任务详情页改走 SSE、记忆压缩、规模变大后的向量检索对照；A010 的 Redis/Celery、A2A、多模型路由与分布式部署按 ADR-011 后置。
 
 ## 2. 已验证基线与 M1 结果
 

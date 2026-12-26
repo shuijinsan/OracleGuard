@@ -34,6 +34,10 @@ JOB_DIRNAME = "_jobs"
 Worker = Callable[[dict[str, Any]], dict[str, Any]]
 
 
+class JobNotResumable(RuntimeError):
+    """Raised when a job cannot be safely resumed from its recorded state."""
+
+
 class JobNotFound(KeyError):
     """Raised when a job id has no persisted record."""
 
@@ -248,6 +252,46 @@ class JobRunner:
                 or "cancel requested; a running Core subprocess is cooperative and is not interrupted",
             )
         return record
+
+    def resume(self, job_id: str, reason: str = "") -> dict[str, Any]:
+        """Re-enqueue the original payload of a job that did not finish cleanly.
+
+        This is a *job-level* retry: the same payload runs again as a new record
+        that carries ``resumed_from``. It does not pretend to restore worker
+        memory; graph tasks that own a SQLite checkpoint are resumed by the graph
+        runtime instead. Live or already successful jobs are rejected so a resume
+        can never duplicate work silently.
+        """
+
+        record = self.store.get(job_id)
+        status = record["status"]
+        if status in {JOB_QUEUED, JOB_RUNNING}:
+            raise JobNotResumable(f"job {job_id} is still {status}; wait or cancel it first")
+        if status == JOB_SUCCEEDED:
+            raise JobNotResumable(
+                f"job {job_id} already succeeded; submit a new job with a fresh idempotency key"
+            )
+        previous_key = str(record.get("idempotency_key") or "").strip()
+        attempt = int(record.get("resume_count") or 0) + 1
+        new_key = f"{previous_key}#resume{attempt}" if previous_key else None
+        with self._lock:
+            resumed = self.store.create(
+                kind=str(record["kind"]),
+                payload=dict(record.get("payload") or {}),
+                idempotency_key=new_key,
+                timeout_s=int(record.get("timeout_s") or self.job_timeout_s),
+            )
+            resumed = self.store.update(
+                resumed["job_id"],
+                resumed_from=job_id,
+                resume_count=attempt,
+                attempts=int(record.get("attempts") or 0),
+                note=reason or f"resumed from {job_id} ({status})",
+            )
+            self._futures[resumed["job_id"]] = self._executor.submit(
+                self._run, resumed["job_id"]
+            )
+        return {**resumed, "reused": False}
 
     def recover(self) -> list[dict[str, Any]]:
         """Mark jobs left live by a previous process as interrupted."""

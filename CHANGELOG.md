@@ -1,5 +1,24 @@
 # Changes
 
+## 3.5.0rc1 — Agent 工程化加固（agent-mvp）
+
+在不改变 Core 判定原则的前提下，把线性 Demo 升级为可审计的 Agent 工程：统一工具层与 Trace、LangGraph Supervisor 状态图、动态补丁门禁与确定性 Reviewer、只读 MCP Server、离线 Agent Eval 与轨迹面板、授权修复走图运行时（SQLite checkpoint）、单机异步 Job 与续跑、跨任务记忆与检索对照、SSE 任务事件流、后台任务面板与评测工作台。
+
+### Added
+
+- `oracle_guard/agent/tools/`、`tracing/`：Pydantic 参数校验、写工具审批门禁、JSONL trace 与密钥脱敏。
+- `oracle_guard/agent/graph/`：Supervisor 条件路由、审批中断/恢复、节点事件与 span、`graph/web_repair.py` 从持久化证据还原并跨请求续跑修复。
+- `oracle_guard/agent/jobs.py`：持久化后台任务、幂等键、协作取消、重启标记 `INTERRUPTED`、`resume()` 续跑与 `POST /api/jobs/<id>/resume`。
+- `oracle_guard/agent/knowledge/`：三级证据记忆、任务 harvest、BM25 与结构化混合检索、`none`/`keyword`/`hybrid` 对照。
+- `GET /api/streams/tasks/<id>`：SSE 事件流（`since` 断点、终态/超时收尾）。
+- `GET /api/eval/cases`、`POST /api/eval/run` 与仪表盘“Agent 评测”页。
+- `mcp_server/`：7 个只读工具、2 个 Resources、1 个诊断 Prompt，stdio 入口与真实子进程测试。
+- 浏览器 E2E：`e2e/web_repair_graph_smoke.py`、`e2e/job_smoke.py`、`e2e/jobs_panel_walkthrough.py`、`e2e/eval_workbench_walkthrough.py`。
+
+### Notes
+
+- 全量 `pytest -q tests` 172 项通过；A010（Redis/Celery、A2A、多模型路由、分布式部署）按 ADR-011 后置，未以未验证脚手架充数。
+
 ## 3.4.0rc1 — Agent MVP 与产品化收口
 
 发布候选分支：`agent-mvp`。本版本不改变 Core 的 Lost/Gained/INCONCLUSIVE 判定原则，主要增加 Agent 编排、本地工作台、证据导出、预检、失败闭环、打包和离线 Eval 资产。

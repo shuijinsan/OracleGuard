@@ -18,8 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from oracle_guard.agent import web  # noqa: E402
+from oracle_guard.agent.jobs import JOB_INTERRUPTED, JobStore  # noqa: E402
 
 SHOT = ROOT / "docs" / "agent" / "screenshots" / "14-jobs-panel.png"
+MANIFEST = "results/verification_manifests/S01_natural_list.json"
 
 
 def main() -> int:
@@ -33,6 +35,18 @@ def main() -> int:
     def check(name: str, ok: bool, detail: str = "") -> None:
         checks.append((name, bool(ok), detail))
         print(f"{'PASS' if ok else 'FAIL'}  {name}  {detail}")
+
+    store = JobStore(ROOT)
+    leftover = store.create(
+        kind="diagnose",
+        payload={
+            "manifest": MANIFEST,
+            "request": "UI 续跑：进程重启后重新入队",
+            "provider": "deterministic",
+            "timeout_s": 300,
+        },
+    )
+    store.update(leftover["job_id"], status=JOB_INTERRUPTED, note="e2e seeded interruption")
 
     try:
         with sync_playwright() as p:
@@ -70,6 +84,27 @@ def main() -> int:
 
             page.screenshot(path=str(SHOT), full_page=False)
             check("screenshot_saved", SHOT.is_file(), str(SHOT))
+
+            page.click("#tab-jobs")
+            page.click(f"#jobList .run-item:has-text('{leftover['job_id']}')")
+            page.wait_for_selector("#jobDetail button:has-text('重新入队')", timeout=15000)
+            check("resume_button_offered", True, leftover["job_id"])
+
+            page.click("#jobDetail button:has-text('重新入队')")
+            page.wait_for_selector("#jobDetail:has-text('续跑来源')", timeout=30000)
+            detail = page.inner_text("#jobDetail")
+            check("resume_linked", leftover["job_id"] in detail, detail[:140])
+
+            settled = False
+            deadline = time.time() + 300
+            while time.time() < deadline:
+                body = page.inner_text("#jobDetail")
+                if "SUCCEEDED" in body or "FAILED" in body:
+                    settled = "SUCCEEDED" in body
+                    break
+                time.sleep(1.0)
+            check("resumed_job_succeeded", settled, page.inner_text("#jobDetail")[:140])
+
             check("no_console_errors", not errors, "; ".join(errors[:2]))
             browser.close()
     finally:

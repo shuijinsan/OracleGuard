@@ -16,6 +16,7 @@ from oracle_guard.agent.jobs import (
     JOB_INTERRUPTED,
     JOB_RUNNING,
     JOB_SUCCEEDED,
+    JobNotResumable,
     JobRunner,
     JobStore,
 )
@@ -249,3 +250,90 @@ def test_jobs_api_runs_a_background_diagnosis(client, monkeypatch):
     assert body["status"] == JOB_SUCCEEDED
     assert body["task_id"] == "og_bg_demo"
     assert calls and calls[0]["request"] == "bg"
+
+
+def test_resume_reenqueues_an_interrupted_job(tmp_path: Path):
+    store = JobStore(tmp_path)
+    leftover = store.create(
+        kind="diagnose", payload={"manifest": "m.json"}, idempotency_key="req-7"
+    )
+    store.update(leftover["job_id"], status=JOB_INTERRUPTED, attempts=1)
+
+    calls: list[dict] = []
+
+    def worker(payload):
+        calls.append(payload)
+        return {"task_id": "og_resumed", "status": "REGRESSION"}
+
+    runner = _runner(tmp_path, worker)
+    try:
+        resumed = runner.resume(leftover["job_id"], reason="process restarted")
+        final = runner.wait(resumed["job_id"], timeout_s=10)
+    finally:
+        runner.shutdown()
+
+    assert resumed["job_id"] != leftover["job_id"]
+    assert resumed["resumed_from"] == leftover["job_id"]
+    assert resumed["resume_count"] == 1
+    assert resumed["idempotency_key"] == "req-7#resume1"
+    assert final["status"] == JOB_SUCCEEDED
+    assert final["task_id"] == "og_resumed"
+    assert final["attempts"] == 2
+    assert calls == [{"manifest": "m.json"}]
+    assert runner.get(leftover["job_id"])["status"] == JOB_INTERRUPTED
+
+
+def test_resume_refuses_live_and_successful_jobs(tmp_path: Path):
+    release = threading.Event()
+    started = threading.Event()
+
+    def worker(payload):
+        started.set()
+        release.wait(timeout=10)
+        return {"task_id": "og_live"}
+
+    runner = _runner(tmp_path, worker)
+    try:
+        running = runner.submit(kind="diagnose", payload={"manifest": "m.json"})
+        assert started.wait(timeout=10)
+        with pytest.raises(JobNotResumable):
+            runner.resume(running["job_id"])
+        release.set()
+        runner.wait(running["job_id"], timeout_s=10)
+        with pytest.raises(JobNotResumable):
+            runner.resume(running["job_id"])
+    finally:
+        runner.shutdown()
+
+
+def test_resume_api_returns_202_and_409(client, monkeypatch):
+    base, repo = client
+    store = JobStore(repo)
+    interrupted = store.create(kind="diagnose", payload={"manifest": "m.json"})
+    store.update(interrupted["job_id"], status=JOB_INTERRUPTED)
+    done = store.create(kind="diagnose", payload={"manifest": "m.json"})
+    store.update(done["job_id"], status=JOB_SUCCEEDED, task_id="og_done")
+
+    monkeypatch.setattr(web, "diagnose", lambda repo_path, body: {"task_id": "og_retry"})
+
+    status, payload = _post(base, f"/api/jobs/{interrupted['job_id']}/resume", {})
+    assert status == 202
+    assert payload["resumed_from"] == interrupted["job_id"]
+
+    deadline = time.time() + 10
+    body = payload
+    while time.time() < deadline:
+        _, raw = _get(base, f"/api/jobs/{payload['job_id']}")
+        body = json.loads(raw)
+        if body["status"] in {JOB_SUCCEEDED, JOB_FAILED}:
+            break
+        time.sleep(0.05)
+    assert body["status"] == JOB_SUCCEEDED
+    assert body["task_id"] == "og_retry"
+
+    status, payload = _post(base, f"/api/jobs/{done['job_id']}/resume", {})
+    assert status == 409
+    assert "already succeeded" in payload["error"]
+
+    status, payload = _post(base, "/api/jobs/job_missing/resume", {})
+    assert status == 404
