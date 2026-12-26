@@ -19,6 +19,7 @@ from uuid import uuid4
 from .agent_service import run_diagnosis
 from .contracts import ExecutionBudget, TaskStatus
 from .diagnosis_agent import ProviderConfigurationError
+from .evaluation import build_task_trajectory
 from .guard_tools import AgentToolError, resolve_within
 from .matrix_service import get_matrix_evidence, task_matrices
 from .repair_service import apply_authorized_repair
@@ -137,14 +138,23 @@ def get_run_detail(repo: Path, task_id: str) -> dict[str, Any]:
     core_result = _read_optional_json(task_dir / "core" / "verify_result.json")
     if core_result is None:
         core_result = _read_optional_json(task_dir / "core" / "run_manifest.json")
+    task = _read_json(task_path)
+    diagnosis = _read_json(task_dir / "diagnosis.json") if (task_dir / "diagnosis.json").is_file() else None
+    rounds = _rounds(task_dir)
 
     return {
-        "task": _read_json(task_path),
+        "task": task,
         "core_result": core_result,
-        "diagnosis": _read_json(task_dir / "diagnosis.json") if (task_dir / "diagnosis.json").is_file() else None,
+        "diagnosis": diagnosis,
         "repair_task_markdown": _read_text(task_dir / "repair_task.md"),
         "summary_markdown": _read_text(task_dir / "summary.md"),
-        "rounds": _rounds(task_dir),
+        "rounds": rounds,
+        "trajectory": build_task_trajectory(
+            task_dir,
+            task=task,
+            diagnosis=diagnosis,
+            rounds=rounds,
+        ),
         "events": events,
         "core_logs": {
             "stdout": _read_log_tail(task_dir / "verify.stdout.log"),

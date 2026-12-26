@@ -103,7 +103,7 @@
 | A004 | P0 | LangGraph Supervisor 状态图 | DONE | 安装并验证 `langgraph==1.3.6`、`langgraph-checkpoint-sqlite==3.2.0`；新增 `agent/graph/`、`AgentGraphState`、Supervisor 条件路由、审批中断/恢复、预算/证据不足分支、节点 trace、内存与 SQLite checkpoint；新增 7 项测试，全量 122 项通过。Core/修复服务的完整生产节点适配与动态补丁在 A005 继续 |
 | A005 | P0 | Repair/Reviewer 与动态补丁 | PARTIAL | 已完成结构化补丁 Schema、Prompt/JSON 解析、目标哈希/路径/语法/危险调用/证据门禁、确定性 Reviewer，以及图内生成→审查→授权等待测试；新增 8 项测试，全量 130 项通过。真实 LLM 补丁、图节点到既有授权修复/复验服务的生产桥接仍待后续 |
 | A006 | P0 | MCP Server 与真实 Client 验证 | DONE | 安装并验证 `mcp==2.4.1`、`pydantic==2.14.4`；新增 `mcp_server/`，通过统一工具层暴露 7 个只读工具、2 个 Resources 和诊断 Prompt，提供 stdio 入口与 Client 配置示例；新增 2 项协议/真实子进程测试，全量 132 项通过、`pip check` 无冲突。未暴露补丁应用或修复执行工具 |
-| A007 | P0 | 基础 Agent Eval 与网页轨迹 | TODO | `evaluation/` 任务集、工具/路由/结果指标；专业视图展示图节点、工具、补丁、审查和 Token |
+| A007 | P0 | 基础 Agent Eval 与网页轨迹 | PARTIAL | 已新增离线行为评测集、路由/轨迹策略/工具安全指标、`oracleguard-eval` 入口、任务轨迹聚合 API 与专业轨迹面板；新增 4 项测试，全量 136 项通过。真实生产图运行的 Trace 落盘、A005 Reviewer 到修复服务的持久化桥接仍待后续 |
 | A008 | P1 | RAG、长期记忆、SQLite 恢复与异步 Job | TODO | 按 ADR-007/008 分模块实现，并补跨任务记忆、重启恢复和后台任务测试 |
 | A009 | P1 | FastAPI/SSE、Docker Compose 与完整 Eval 工作台 | TODO | 单机 Job 闭环后评估迁移收益；不把当前标准库服务直接称为异步队列 |
 | A010 | P2 | A2A、Redis/Celery、多模型路由与分布式部署 | TODO | 以真实协议、多 Worker 和资源测试作为验收依据 |

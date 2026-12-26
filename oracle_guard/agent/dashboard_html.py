@@ -616,6 +616,30 @@ function roundHtml(r){
   <details class="disclosure"><summary>授权记录 JSON</summary><pre class="code">${esc(JSON.stringify(r.authorization||{},null,2))}</pre></details>
  </div>`;
 }
+function trajectoryHtml(d){
+ const x=d.trajectory;if(!x)return "";
+ const shortSha=v=>v?String(v).slice(0,10):"—";
+ const nodes=(x.graph_nodes||[]).map(n=>`<span class="pill blue">${esc(n.node||"")}</span>`).join(" → ");
+ const tools=(x.tool_calls||[]).slice(-20).map(s=>`<tr><td class="mono">${esc(s.name||"")}</td><td>${esc(s.status||"")}</td><td>${esc(s.duration_ms==null?"—":s.duration_ms+" ms")}</td><td>${esc(s.error_type||"")}</td></tr>`).join("");
+ const repairs=(x.patches||[]).map((p,i)=>{
+  const a=(x.approvals||[])[i]||{};const r=(x.repair_applications||[])[i]||{};
+  return `<tr><td>${esc(p.round||"")}</td><td class="mono">${esc(shortSha(p.candidate_sha256))}</td><td>${p.validation_ok?"门禁通过":"未记录"}</td><td>旧修复服务留痕</td><td>${esc(a.authorized_by||"未授权")}</td><td>${esc(r.core_decision||r.status||"—")}</td></tr>`;
+ }).join("");
+ const u=x.token_usage||{};
+ return `<details class="disclosure" open><summary>Agent 轨迹：图节点、工具、补丁、审查与 Token</summary>
+  <div class="metrics" style="margin:10px 0">
+   <div class="metric"><div class="k">图节点事件</div><div class="v">${(x.graph_nodes||[]).length}</div></div>
+   <div class="metric"><div class="k">工具 Span</div><div class="v">${(x.tool_calls||[]).length}</div></div>
+   <div class="metric"><div class="k">模型 Span</div><div class="v">${(x.model_calls||[]).length}</div></div>
+   <div class="metric"><div class="k">Token</div><div class="v">${esc(u.total_tokens??0)}</div></div>
+   <div class="metric"><div class="k">修复轮次</div><div class="v">${esc(x.repair_rounds??0)}</div></div>
+  </div>
+  <div class="kv"><div class="k">节点路径</div><div>${nodes||"当前任务未产生 LangGraph 节点 span；下方保留旧工作流事件与授权修复审计。"}</div></div>
+  ${tools?`<table class="compare"><thead><tr><th>工具</th><th>状态</th><th>耗时</th><th>错误类型</th></tr></thead><tbody>${tools}</tbody></table>`:"<p class='hint'>暂无统一 ToolRegistry span。</p>"}
+  ${repairs?`<table class="compare"><thead><tr><th>轮次</th><th>候选哈希</th><th>补丁门禁</th><th>Reviewer</th><th>授权人</th><th>复验</th></tr></thead><tbody>${repairs}</tbody></table>`:""}
+  <p class="hint">${esc(x.trace_coverage?.note||"")}</p>
+ </details>`;
+}
 function evidenceLayerHtml(d){
  const t=d.task||{},c=d.core_result||{};
  const logs=d.core_logs||{};
@@ -631,6 +655,7 @@ function evidenceLayerHtml(d){
    <div class="k">基线试跑</div><div>${esc(pf||"本任务未单独记录基线试跑")}</div>
    <div class="k">证据目录</div><div class="mono">${esc(t.task_dir||"")}</div>
   </div></details>
+ ${trajectoryHtml(d)}
  ${blocks}
  <details class="disclosure"><summary>结构化 JSON 证据</summary><p class="hint">使用“导出 JSON 证据”下载完整 diagnosis、events、matrices 与轮次结果。</p></details>
  </div>`;

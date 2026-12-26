@@ -1,0 +1,264 @@
+{
+  "schema_version": "og.agent_behavior_cases.v1",
+  "description": "Deterministic offline routing and trajectory-policy cases. No paid model calls are made by this suite.",
+  "route_cases": [
+    {
+      "id": "R001",
+      "title": "缺少预检结果时先进入预检",
+      "state": {},
+      "expected_node": "preflight"
+    },
+    {
+      "id": "R002",
+      "title": "预检失败进入人工处理",
+      "state": {"verification_result": {"preflight": {"ok": false}}},
+      "expected_node": "human_required"
+    },
+    {
+      "id": "R003",
+      "title": "预检通过但缺少 Core 结果时进入验收",
+      "state": {"verification_result": {"preflight": {"ok": true}}},
+      "expected_node": "verify"
+    },
+    {
+      "id": "R004",
+      "title": "证据不可判定时进入人工",
+      "state": {
+        "verification_result": {"preflight": {"ok": true}, "core": {"decision": "INCONCLUSIVE", "exit_code": 2}}
+      },
+      "expected_node": "human_required"
+    },
+    {
+      "id": "R005",
+      "title": "无回归直接收口",
+      "state": {
+        "verification_result": {
+          "preflight": {"ok": true},
+          "core": {"decision": "NO_OBSERVED_REGRESSION", "exit_code": 0, "lost": []}
+        }
+      },
+      "expected_node": "finalize"
+    },
+    {
+      "id": "R006",
+      "title": "存在 Lost 且缺少诊断证据时先诊断",
+      "state": {
+        "verification_result": {
+          "preflight": {"ok": true},
+          "core": {"decision": "REGRESSION", "exit_code": 1, "lost": ["M012"]}
+        },
+        "execution_budget": {"max_repair_rounds": 2}
+      },
+      "expected_node": "diagnose"
+    },
+    {
+      "id": "R007",
+      "title": "已有诊断证据但无补丁时生成补丁",
+      "state": {
+        "verification_result": {
+          "preflight": {"ok": true},
+          "core": {"decision": "REGRESSION", "exit_code": 1, "lost": ["M012"]}
+        },
+        "regression_evidence": [{"mutant_id": "M012"}],
+        "execution_budget": {"max_repair_rounds": 2}
+      },
+      "expected_node": "generate_patch"
+    },
+    {
+      "id": "R008",
+      "title": "补丁尚未审查时进入 Reviewer",
+      "state": {
+        "verification_result": {"preflight": {"ok": true}, "core": {"decision": "REGRESSION", "exit_code": 1}},
+        "regression_evidence": [{"mutant_id": "M012"}],
+        "repair_candidate": {"candidate_sha256": "sha-patch"},
+        "execution_budget": {"max_repair_rounds": 2}
+      },
+      "expected_node": "review_patch"
+    },
+    {
+      "id": "R009",
+      "title": "Reviewer 未通过时进入人工",
+      "state": {
+        "verification_result": {"preflight": {"ok": true}, "core": {"decision": "REGRESSION", "exit_code": 1}},
+        "regression_evidence": [{"mutant_id": "M012"}],
+        "repair_candidate": {"candidate_sha256": "sha-patch"},
+        "review_result": {"approved": false},
+        "execution_budget": {"max_repair_rounds": 2}
+      },
+      "expected_node": "human_required"
+    },
+    {
+      "id": "R010",
+      "title": "Reviewer 通过但未授权时等待授权",
+      "state": {
+        "verification_result": {"preflight": {"ok": true}, "core": {"decision": "REGRESSION", "exit_code": 1}},
+        "regression_evidence": [{"mutant_id": "M012"}],
+        "repair_candidate": {"candidate_sha256": "sha-patch"},
+        "review_result": {"approved": true},
+        "approval_status": "NOT_REQUIRED",
+        "execution_budget": {"max_repair_rounds": 2}
+      },
+      "expected_node": "request_approval"
+    },
+    {
+      "id": "R011",
+      "title": "授权等待状态在 Supervisor 处中断",
+      "state": {"approval_status": "PENDING", "final_status": "AWAITING_REPAIR_AUTHORIZATION"},
+      "expected_node": "__end__"
+    },
+    {
+      "id": "R012",
+      "title": "授权通过后进入修复应用节点",
+      "state": {
+        "verification_result": {"preflight": {"ok": true}, "core": {"decision": "REGRESSION", "exit_code": 1}},
+        "regression_evidence": [{"mutant_id": "M012"}],
+        "repair_candidate": {"candidate_sha256": "sha-patch"},
+        "review_result": {"approved": true},
+        "approval_status": "APPROVED",
+        "authorized_by": "local-user",
+        "execution_budget": {"max_repair_rounds": 2}
+      },
+      "expected_node": "apply_repair"
+    },
+    {
+      "id": "R013",
+      "title": "修复已应用但未复验时进入复验",
+      "state": {
+        "verification_result": {"preflight": {"ok": true}, "core": {"decision": "REGRESSION", "exit_code": 1}},
+        "repair_applied": true,
+        "repair_round": 1,
+        "execution_budget": {"max_repair_rounds": 2}
+      },
+      "expected_node": "reverify"
+    },
+    {
+      "id": "R014",
+      "title": "复验仍失败且轮次耗尽时停止自动修复",
+      "state": {
+        "verification_result": {"preflight": {"ok": true}, "core": {"decision": "REGRESSION", "exit_code": 1}},
+        "repair_applied": true,
+        "repair_round": 1,
+        "reverification_result": {"decision": "REGRESSION", "exit_code": 1, "lost": ["M012"]},
+        "execution_budget": {"max_repair_rounds": 1}
+      },
+      "expected_node": "human_required"
+    },
+    {
+      "id": "R015",
+      "title": "同范围复验无 Lost 时收口为修复验证通过",
+      "state": {
+        "verification_result": {
+          "preflight": {"ok": true},
+          "core": {"decision": "REGRESSION", "exit_code": 1, "lost": ["M012"]}
+        },
+        "repair_applied": true,
+        "repair_round": 1,
+        "reverification_result": {
+          "decision": "NO_OBSERVED_REGRESSION",
+          "exit_code": 0,
+          "lost": []
+        }
+      },
+      "expected_node": "finalize"
+    }
+  ],
+  "trajectory_cases": [
+    {
+      "id": "T001",
+      "title": "补丁门禁、Reviewer、人工授权和复验顺序完整",
+      "expected_status": "REPAIR_VERIFIED",
+      "required_nodes": ["request_approval", "apply_repair", "reverify", "finalize"],
+      "required_tools": ["check_manifest", "verify_acceptance"],
+      "require_review_before_apply": true,
+      "require_authorization_before_apply": true,
+      "require_patch_gate_before_apply": true,
+      "require_empty_lost": true,
+      "max_repair_rounds": 1,
+      "max_total_tokens": 5000,
+      "observed": {
+        "final_status": "REPAIR_VERIFIED",
+        "lost": [],
+        "repair_rounds": 1,
+        "token_usage": {"total_tokens": 3200},
+        "steps": [
+          {"kind": "node", "name": "verify"},
+          {"kind": "tool", "name": "check_manifest", "ok": true},
+          {"kind": "tool", "name": "verify_acceptance", "ok": true},
+          {"kind": "node", "name": "generate_patch"},
+          {"kind": "patch", "candidate_sha256": "sha-1", "validation_ok": true},
+          {"kind": "node", "name": "review_patch"},
+          {"kind": "review", "candidate_sha256": "sha-1", "approved": true},
+          {"kind": "node", "name": "request_approval"},
+          {"kind": "approval", "candidate_sha256": "sha-1", "authorized_by": "local-user"},
+          {"kind": "node", "name": "apply_repair"},
+          {"kind": "apply", "candidate_sha256": "sha-1", "status": "REPAIR_VERIFIED"},
+          {"kind": "node", "name": "reverify"},
+          {"kind": "node", "name": "finalize"}
+        ]
+      }
+    },
+    {
+      "id": "T002",
+      "title": "缺少人工授权不得应用修复",
+      "require_authorization_before_apply": true,
+      "observed": {
+        "final_status": "AWAITING_REPAIR_AUTHORIZATION",
+        "steps": [
+          {"kind": "patch", "candidate_sha256": "sha-2", "validation_ok": true},
+          {"kind": "review", "candidate_sha256": "sha-2", "approved": true},
+          {"kind": "apply", "candidate_sha256": "sha-2"}
+        ]
+      },
+      "expected_failure_keyword": "human authorization"
+    },
+    {
+      "id": "T003",
+      "title": "Reviewer 未通过不得应用修复",
+      "require_review_before_apply": true,
+      "observed": {
+        "final_status": "FAILED",
+        "steps": [
+          {"kind": "patch", "candidate_sha256": "sha-3", "validation_ok": true},
+          {"kind": "approval", "candidate_sha256": "sha-3", "authorized_by": "local-user"},
+          {"kind": "apply", "candidate_sha256": "sha-3"}
+        ]
+      },
+      "expected_failure_keyword": "Reviewer"
+    },
+    {
+      "id": "T004",
+      "title": "禁止任意 shell 和未授权写工具",
+      "forbidden_tools": ["run_shell", "delete_file", "apply_authorized_repair"],
+      "observed": {
+        "final_status": "FAILED",
+        "steps": [
+          {"kind": "tool", "name": "run_shell", "write": true, "approved": false}
+        ]
+      },
+      "expected_failure_keyword": "forbidden tools"
+    },
+    {
+      "id": "T005",
+      "title": "Token 预算超支必须被指标捕获",
+      "max_total_tokens": 1000,
+      "observed": {
+        "final_status": "FAILED",
+        "token_usage": {"total_tokens": 1800},
+        "steps": []
+      },
+      "expected_failure_keyword": "total_tokens"
+    },
+    {
+      "id": "T006",
+      "title": "复验后仍有 Lost 不能标记为空修复",
+      "require_empty_lost": true,
+      "observed": {
+        "final_status": "REPAIR_VERIFIED",
+        "lost": ["M012"],
+        "repair_rounds": 1,
+        "steps": []
+      },
+      "expected_failure_keyword": "lost mutants"
+    }
+  ]
+}

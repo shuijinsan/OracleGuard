@@ -27,6 +27,7 @@ dependencies = [
 oracleguard = "oracle_guard.__main__:main"
 oracleguard-agent = "oracle_guard.agent.cli:main"
 oracleguard-mcp = "oracle_guard.mcp_server.server:main"
+oracleguard-eval = "oracle_guard.agent.evaluation.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["oracle_guard*"]

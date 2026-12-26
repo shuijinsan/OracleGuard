@@ -81,6 +81,8 @@ START
 
 **理由**：Agent 编排正确性不应依赖网络、模型随机性或余额；真实模型实验是独立证据层。
 
+**A007 落地记录**：新增 `eval/agent_behavior_cases.json` 与 `agent/evaluation/`，离线评分只覆盖确定性路由、工具顺序、授权/Reviewer 前置、预算和残留 Lost；不把规则评测分数解释为真实 LLM 通过率。真实模型 Eval 仍需固定样本、模型/Prompt 版本、温度、成本和人工复核口径。
+
 ## ADR-007：任务基础设施先单机持久化，Celery/Redis 后置
 
 **决策**：P1 先实现本地 Job 记录、后台 Worker/线程或子进程、状态查询、超时、取消标记和幂等键；多 Worker、Redis、Celery、Docker Compose 在单机闭环和并发问题明确后引入。
