@@ -14,6 +14,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from ..authorization import contract_digest, issue_approval
 from ..contracts import TaskStatus
 from ..guard_tools import AgentToolError, resolve_within
 from ..knowledge import KnowledgeStore, load_records, search as search_knowledge
@@ -130,6 +131,19 @@ def build_authorized_repair_state(
         details = "; ".join(f"{item.code}: {item.message}" for item in review.findings if item.severity == "error")
         raise AgentToolError(f"deterministic Reviewer rejected candidate: {details}")
 
+    # The human click is the approval decision; the token is the artifact that
+    # binds that decision to this task, round, candidate bytes and contract.
+    contract = contract_digest(repo_root=repo, manifest_reference=str(task["manifest_path"]))
+    approval_token = issue_approval(
+        task_id=str(task["task_id"]),
+        repair_round=next_round,
+        candidate_sha256=str(candidate.candidate_sha256),
+        contract_digest_value=contract,
+        authorized_by=authorized_by,
+        note=authorization_note or "authorized repair via web API",
+        scope=[t1_rel],
+    )
+
     core_decision = str(task.get("core_decision") or "REGRESSION")
     state = create_initial_state(
         task_id=str(task["task_id"]),
@@ -152,6 +166,7 @@ def build_authorized_repair_state(
             "repair_candidate": candidate.model_dump(mode="json"),
             "review_result": review.model_dump(mode="json"),
             "approval_status": APPROVAL_APPROVED,
+            "approval_token": approval_token,
             "authorized_by": str(authorized_by).strip(),
             "authorization_note": authorization_note,
             "repair_round": int(task.get("repair_round", 0)),
@@ -223,6 +238,7 @@ def run_authorized_repair_via_graph(
             final_state = runtime.resume(
                 {
                     "approval_status": APPROVAL_APPROVED,
+                    "approval_token": state["approval_token"],
                     "authorized_by": str(authorized_by).strip(),
                     "authorization_note": authorization_note,
                     "final_status": None,

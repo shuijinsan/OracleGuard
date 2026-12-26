@@ -13,10 +13,14 @@ from pathlib import Path
 from typing import Any
 
 from ...integrity import file_sha
+from .. import authorization
+from ..authorization import ApprovalError
 from ..contracts import TaskStatus
+from ..execution_gate import ExecutionDenied, authorize_execution
 from ..guard_tools import AgentToolError, resolve_within
+from ..quality import evaluate_repair_quality, write_repair_quality
 from ..repair_service import apply_authorized_repair
-from .state import APPROVAL_APPROVED, AgentGraphState, GraphStatus
+from .state import APPROVAL_APPROVED, AgentGraphState, GraphStatus, reset_round_fields
 
 
 def _error(status: str, code: str, message: str) -> dict[str, Any]:
@@ -98,7 +102,46 @@ def apply_authorized_repair_node(state: AgentGraphState, deps: Any) -> dict[str,
                 "CandidateHashMismatch",
                 f"staged candidate hash {actual_sha} does not match approved {expected_sha}",
             )
+    except AgentToolError as exc:
+        return _error(GraphStatus.NEEDS_HUMAN, type(exc).__name__, str(exc))
+    except Exception as exc:  # noqa: BLE001 - graph boundary persists failure state
+        return _error(GraphStatus.FAILED, type(exc).__name__, str(exc))
 
+    apply_round = int(candidate.get("round") or int(state.get("repair_round", 0)) + 1)
+    # Duplicate-application guard: resuming the same checkpoint twice must not run
+    # Core twice for one approved round.
+    previous = state.get("repair_result") or {}
+    if previous and int(previous.get("round") or 0) >= apply_round:
+        return _error(
+            GraphStatus.NEEDS_HUMAN,
+            "DUPLICATE_APPLICATION",
+            f"round {apply_round} was already applied; refusing to execute it again",
+        )
+    budget = state.get("execution_budget") or {}
+    max_rounds = budget.get("max_repair_rounds")
+
+    try:
+        contract = authorization.contract_digest(
+            repo_root=repo,
+            manifest_reference=str(state.get("manifest_reference") or ""),
+        )
+        grant = authorize_execution(
+            repo_root=repo,
+            task_id=str(state["task_id"]),
+            repair_round=apply_round,
+            candidate_path=staging_path,
+            candidate_sha256=expected_sha,
+            contract_digest_value=contract,
+            approval_token=state.get("approval_token"),
+            target_rel_path=str(candidate.get("target_path") or ""),
+            max_repair_rounds=int(max_rounds) if max_rounds is not None else None,
+        )
+    except ApprovalError as exc:
+        return _error(GraphStatus.NEEDS_HUMAN, exc.code, exc.message)
+    except ExecutionDenied as exc:
+        return _error(GraphStatus.NEEDS_HUMAN, exc.code, exc.message)
+
+    try:
         repair_fn = services.get("apply_authorized_repair") or apply_authorized_repair
         timeout_s = int(services.get("repair_timeout_s", 300))
         result = repair_fn(
@@ -117,8 +160,9 @@ def apply_authorized_repair_node(state: AgentGraphState, deps: Any) -> dict[str,
 
     result_data = result.model_dump(mode="json") if hasattr(result, "model_dump") else dict(result)
     graph_audit: dict[str, Any] = {}
+    quality: dict[str, Any] | None = None
     try:
-        round_dir = Path(result.repair_manifest_path).parent
+        round_dir = resolve_within(repo, Path(result.repair_manifest_path).parent)
         candidate_audit_path = round_dir / "patch_candidate.json"
         review_audit_path = round_dir / "patch_review.json"
         candidate_audit_path.write_text(
@@ -129,9 +173,13 @@ def apply_authorized_repair_node(state: AgentGraphState, deps: Any) -> dict[str,
             json.dumps(review, ensure_ascii=False, indent=2, default=str),
             encoding="utf-8",
         )
+        (round_dir / "approval_grant.json").write_text(
+            json.dumps(grant, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
+        )
         graph_audit = {
             "patch_candidate_path": str(candidate_audit_path),
             "patch_review_path": str(review_audit_path),
+            "approval_grant_path": str(round_dir / "approval_grant.json"),
             "candidate_sha256": expected_sha,
             "authorized_by": state["authorized_by"],
         }
@@ -142,6 +190,21 @@ def apply_authorized_repair_node(state: AgentGraphState, deps: Any) -> dict[str,
     core_result = _result_to_core(result)
     status = getattr(result.status, "value", str(result.status))
 
+    before_core = (state.get("verification_result") or {}).get("core") or {}
+    if not before_core:
+        # A second round compares against the previous round's reverification,
+        # which is the newest Core evidence we actually have.
+        history = state.get("repair_history") or []
+        if history:
+            before_core = (history[-1] or {}).get("reverification") or {}
+    if before_core:
+        try:
+            quality = evaluate_repair_quality(before_core, core_result)
+            quality_dir = resolve_within(repo, Path(result.repair_manifest_path).parent)
+            write_repair_quality(quality_dir, quality)
+        except Exception as exc:  # noqa: BLE001 - quality metrics must never change the Core verdict
+            quality = {"version": "repair_quality.v1", "verdict": "UNKNOWN", "error": f"{type(exc).__name__}: {exc}"}
+
     update: dict[str, Any] = {
         "repair_applied": True,
         "repair_round": int(getattr(result, "round", state.get("repair_round", 0) + 1)),
@@ -149,6 +212,7 @@ def apply_authorized_repair_node(state: AgentGraphState, deps: Any) -> dict[str,
         "staged_repair_file": str(staging_path),
         "reverification_result": core_result,
         "verification_result": {"repair_core": core_result},
+        "repair_quality": quality,
         "current_step": "apply_repair",
     }
 
@@ -164,11 +228,25 @@ def apply_authorized_repair_node(state: AgentGraphState, deps: Any) -> dict[str,
     elif status == TaskStatus.NEEDS_HUMAN.value:
         update["final_status"] = GraphStatus.NEEDS_HUMAN
     else:
-        # AWAITING_REPAIR_AUTHORIZATION with remaining Lost and budget: clear the
-        # consumed candidate/review so the supervisor generates another round.
+        # AWAITING_REPAIR_AUTHORIZATION with remaining Lost and budget: drop the
+        # consumed candidate, review and *approval* so the next round must earn
+        # its own authorization.  The applied round is archived in repair_history.
+        archived = reset_round_fields({**state, "reverification_result": core_result})
+        archived["repair_history"] = list(state.get("repair_history") or []) + [
+            {
+                "repair_round": update["repair_round"],
+                "candidate_sha256": expected_sha,
+                "review_approved": True,
+                "approval_status": APPROVAL_APPROVED,
+                "repair_result_status": status,
+                "reverification": core_result,
+                "staged_repair_file": str(staging_path),
+                "repair_quality": quality,
+            }
+        ]
+        update.update(archived)
         update["final_status"] = None
-        update["repair_candidate"] = None
-        update["review_result"] = None
+        update["repair_round"] = int(getattr(result, "round", state.get("repair_round", 0) + 1))
 
     return update
 

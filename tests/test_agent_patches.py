@@ -240,7 +240,7 @@ def test_graph_generate_review_then_wait_for_approval(tmp_path: Path):
             "candidate_text": _candidate(),
             "repair_goal": "restore M012",
             "expected_behavior": "binary list uses and",
-            "evidence_refs": ["core/result.json"],
+            "evidence_refs": ["core/result.json", "M012"],
             "risk_notes": "adds assertion",
             "source": "offline_test_double",
         }

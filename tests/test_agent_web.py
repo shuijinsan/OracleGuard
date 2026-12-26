@@ -34,11 +34,19 @@ def _get(base: str, path: str):
         return response.status, response.headers.get("Content-Type", ""), response.read().decode("utf-8")
 
 
+def _session_token(base: str) -> str:
+    with urlopen(base + "/api/session", timeout=10) as response:
+        return json.loads(response.read().decode("utf-8"))["token"]
+
+
 def _post(base: str, path: str, payload: dict):
     request = Request(
         base + path,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "X-OracleGuard-Token": _session_token(base),
+        },
         method="POST",
     )
     try:

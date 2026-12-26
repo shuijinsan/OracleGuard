@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from oracle_guard.agent import agent_service, repair_service
+from oracle_guard.agent.authorization import contract_digest, issue_approval
 from oracle_guard.agent.contracts import ModelProvider, TaskStatus
 from oracle_guard.agent.graph import (
     APPROVAL_APPROVED,
@@ -29,16 +30,43 @@ def _candidate(text: str = "def test_restored():\n    assert True\n") -> dict:
 
 def _approved_state(tmp_path: Path, text: str | None = None) -> dict:
     candidate = _candidate(text or "def test_restored():\n    assert True\n")
+    manifest = tmp_path / "manifest.json"
+    if not manifest.is_file():
+        manifest.write_text(
+            json.dumps(
+                {
+                    "schema_version": "test",
+                    "baseline": {"sha256_bytes": "baseline-sha"},
+                    "tests": {
+                        "t0": {"path": "t0.py", "sha256_bytes": "t0-sha"},
+                        "t1": {"path": "t1_test.py", "sha256_bytes": "t1-sha"},
+                    },
+                    "expected_mutant_ids": ["M012"],
+                    "mutants": {"sha256_bytes": "mutants-sha"},
+                }
+            ),
+            encoding="utf-8",
+        )
     state = create_initial_state(
         task_id="og_graph_repair",
         repository_path=str(tmp_path),
         manifest_reference="manifest.json",
+    )
+    token = issue_approval(
+        task_id="og_graph_repair",
+        repair_round=1,
+        candidate_sha256=candidate["candidate_sha256"],
+        contract_digest_value=contract_digest(repo_root=tmp_path, manifest_reference="manifest.json"),
+        authorized_by="graph-user",
+        note="approved in graph test",
+        scope=["t1_test.py"],
     )
     state.update(
         {
             "repair_candidate": candidate,
             "review_result": {"approved": True},
             "approval_status": APPROVAL_APPROVED,
+            "approval_token": token,
             "authorized_by": "graph-user",
             "authorization_note": "approved in graph test",
             "repair_round": 0,
@@ -202,6 +230,16 @@ def test_apply_node_bridges_to_real_repair_audit_and_verification(tmp_path: Path
     state = _approved_state(tmp_path, repaired_text)
     state["task_id"] = task.task_id
     state["repair_round"] = 0
+    # The stub state was approved for the generic task id; re-issue for this task.
+    state["approval_token"] = issue_approval(
+        task_id=task.task_id,
+        repair_round=1,
+        candidate_sha256=state["repair_candidate"]["candidate_sha256"],
+        contract_digest_value=contract_digest(repo_root=tmp_path, manifest_reference="manifest.json"),
+        authorized_by="graph-user",
+        note="approved in graph test",
+        scope=["t1_test.py"],
+    )
 
     result = apply_authorized_repair_node(state, GraphDeps(services={}))
 

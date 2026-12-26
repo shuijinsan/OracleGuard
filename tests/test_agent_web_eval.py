@@ -33,9 +33,19 @@ def _get(url: str) -> dict:
         return json.loads(response.read().decode("utf-8"))
 
 
+def _token(base: str) -> str:
+    with urlopen(base + "/api/session", timeout=10) as response:
+        return json.loads(response.read().decode("utf-8"))["token"]
+
+
 def _post(url: str, payload: dict) -> dict:
     data = json.dumps(payload).encode("utf-8")
-    request = Request(url, data=data, headers={"Content-Type": "application/json"})
+    base = url.split("/api/")[0]
+    request = Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/json", "X-OracleGuard-Token": _token(base)},
+    )
     with urlopen(request, timeout=60) as response:
         assert response.status == 200
         return json.loads(response.read().decode("utf-8"))
@@ -43,7 +53,12 @@ def _post(url: str, payload: dict) -> dict:
 
 def _post_error(url: str, payload: dict) -> int:
     data = json.dumps(payload).encode("utf-8")
-    request = Request(url, data=data, headers={"Content-Type": "application/json"})
+    base = url.split("/api/")[0]
+    request = Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/json", "X-OracleGuard-Token": _token(base)},
+    )
     with pytest.raises(HTTPError) as error:
         urlopen(request, timeout=30)
     return error.value.code

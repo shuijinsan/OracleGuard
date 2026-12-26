@@ -100,6 +100,7 @@ class AgentGraphState(TypedDict, total=False):
     repair_candidate: dict[str, Any] | None
     review_result: dict[str, Any] | None
     approval_status: str
+    approval_token: dict[str, Any] | None
     authorized_by: str | None
     authorization_note: str | None
     repair_applied: bool
@@ -107,6 +108,9 @@ class AgentGraphState(TypedDict, total=False):
     staged_repair_file: str | None
     reverification_result: dict[str, Any] | None
     repair_round: int
+    repair_history: list[dict[str, Any]]
+    evidence_audit: dict[str, Any] | None
+    repair_quality: dict[str, Any] | None
 
     # Cost, budget and terminal output
     token_usage: Annotated[dict[str, Any], merge_dict]
@@ -163,6 +167,7 @@ def create_initial_state(
         repair_candidate=None,
         review_result=None,
         approval_status=APPROVAL_NOT_REQUIRED,
+        approval_token=None,
         authorized_by=None,
         authorization_note=None,
         repair_applied=False,
@@ -170,12 +175,53 @@ def create_initial_state(
         staged_repair_file=None,
         reverification_result=None,
         repair_round=0,
+        repair_history=[],
+        evidence_audit=None,
+        repair_quality=None,
         token_usage=ModelUsage().model_dump(),
         execution_budget=budget_value,
         errors=[],
         final_status=None,
         final_report=None,
     )
+
+
+def reset_round_fields(state: AgentGraphState) -> dict[str, Any]:
+    """Fields that must never leak from one repair round into the next.
+
+    The previous round is archived into ``repair_history`` so nothing is lost,
+    but a new round starts with no candidate, no review, no approval token and
+    no "already applied" flag.  Without this, a round-1 approval still reads as
+    APPROVED when round 2 asks to apply a different candidate.
+    """
+
+    history: list[dict[str, Any]] = []
+    if state.get("repair_candidate") or state.get("repair_result") or state.get("reverification_result"):
+        history.append(
+            {
+                "repair_round": int(state.get("repair_round", 0)),
+                "candidate_sha256": (state.get("repair_candidate") or {}).get("candidate_sha256"),
+                "review_approved": (state.get("review_result") or {}).get("approved"),
+                "approval_status": state.get("approval_status"),
+                "repair_result_status": (state.get("repair_result") or {}).get("status"),
+                "reverification": state.get("reverification_result"),
+                "staged_repair_file": state.get("staged_repair_file"),
+            }
+        )
+    return {
+        "repair_candidate": None,
+        "review_result": None,
+        "approval_status": APPROVAL_NOT_REQUIRED,
+        "approval_token": None,
+        "authorized_by": None,
+        "authorization_note": None,
+        "repair_applied": False,
+        "repair_result": None,
+        "staged_repair_file": None,
+        "reverification_result": None,
+        "evidence_audit": None,
+        "repair_history": list(state.get("repair_history") or []) + history,
+    }
 
 
 def _core_result(state: AgentGraphState) -> dict[str, Any]:

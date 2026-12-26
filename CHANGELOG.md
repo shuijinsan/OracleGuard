@@ -1,5 +1,36 @@
 # Changes
 
+## 3.5.0rc2 — P0 安全与状态机整改
+
+不改 Core 判定契约，只修「授权与执行」这一层的真实缺陷：跨轮审批残留、审批只有布尔、证据被自动补全、模型修复未分阶段、Web 无 CSRF 防护。逐条证据见 `docs/agent/P0-整改记录-20261226.md`。
+
+### Fixed
+
+- `apply_authorized_repair_node` 在非终态分支保留 `approval_status=APPROVED`/`authorized_by`/`repair_applied`，导致第 2 轮可用第 1 轮授权执行新补丁。现在归档本轮并重置全部审批字段，第二轮必须重新授权。
+- `generate_patch_node` 把全部 Lost ID 合并进 `evidence_refs`，使 Reviewer 的「未处理丢失证据」检查永不可达。现在分别保存模型引用、系统要求与审查确认三组证据，`auto_filled=false`。
+- `run_model_repair_via_graph` 传 `authorized_by` 即自动批准并执行。现在拆为 `propose_model_repair` 与 `apply_approved_repair` 两阶段。
+- `apply_approved_repair` 默认服务名未导入（`NameError`）、从磁盘读回的提案取 scope 为空（`SCOPE_VIOLATION`）——均由真实 E2E 暴露并修复。
+- `repair_history` 只保留最后一轮，现改为累加，第二轮失败后仍可追溯。
+
+### Added
+
+- `agent/authorization.py`：绑定 task/round/candidate SHA-256/验收契约摘要/有效期的审批令牌，14 个稳定错误码；文档写明「篡改可检测，非密码学签名」。
+- `agent/execution_gate.py`：Web、CLI、Python API 与 LangGraph 共用的唯一执行门禁（预算、路径、磁盘字节哈希、令牌、作用域）。
+- `agent/quality.py`：修复质量独立口径（恢复率、新增能力保留率、二次退化、最终检出率），不改 Core 判定。
+- `agent/contract_changes.py`：业务契约变更流程（删功能、改预期、测试路径变化、范围调整），记录版本与 `supersedes` 链。
+- `agent/web_security.py`：loopback Host + Origin/Referer 校验、per-process CSRF 令牌、1MB 请求体上限、统一安全响应头。
+- `agent/repair_stages.py`：Web/CLI 共用的 `propose_stage`/`approve_stage`；`scripted` 为文档化的回放替身（零 token 演示）。
+- Web：`/api/session`、`POST /api/runs/<id>/repair/propose`、`POST /api/runs/<id>/repair/approve`。CLI：`propose-repair`、`approve-repair`。
+- 测试 +45：`test_agent_authorization.py`(10)、`test_agent_multiround.py`(7)、`test_agent_quality.py`(8)、`test_agent_web_security.py`(9)、`test_agent_web_stages.py`(7)、`test_agent_model_repair.py` 扩到 8。
+- `scripts/e2e_staged_approval.py`、`scripts/e2e_web_stages.py`：真实 Core 两阶段与 HTTP 闭环脚本。
+
+### Notes
+
+- 全量 `pytest -q tests` **224 passed**。
+- 真实 Core 证据：`og_20261226T101859Z`（Python 两阶段）、`og_20261226T102443Z`（CLI 两阶段）、`og_20261226T102735Z`（HTTP 闭环），均从 `REGRESSION`/`lost=[M012]` 走到 `REPAIR_VERIFIED`、质量 `RECOVERED`（恢复率与新增能力保留率均 1.0）。
+- 真实模型（DeepSeek）两阶段链路本轮未重跑；`scripted` 输出一律标 `source=scripted-fixture`，不作为模型能力证据。
+- `pyproject.toml` 版本对齐到 `3.5.0rc1` 之后的 `3.5.0rc2`。
+
 ## 3.5.0rc1 — Agent 工程化加固（agent-mvp）
 
 在不改变 Core 判定原则的前提下，把线性 Demo 升级为可审计的 Agent 工程：统一工具层与 Trace、LangGraph Supervisor 状态图、动态补丁门禁与确定性 Reviewer、只读 MCP Server、离线 Agent Eval 与轨迹面板、授权修复走图运行时（SQLite checkpoint）、单机异步 Job 与续跑、跨任务记忆与检索对照、SSE 任务事件流、后台任务面板与评测工作台。

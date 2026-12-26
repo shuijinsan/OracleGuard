@@ -140,14 +140,13 @@ def test_graph_runs_model_patch_through_gate_review_and_apply(tmp_path: Path, mo
     def fake_apply(*, repo_root, task_dir, **_kwargs):
         return _FakeRepairResult(Path(task_dir))
 
-    monkeypatch.setattr(model_repair, "apply_authorized_repair", fake_apply)
-
     payload = model_repair.run_model_repair_via_graph(
         repo_root=tmp_path,
         task_dir=task_dir,
         patch_generator=generator,
         authorized_by="tester",
         authorization_note="unit test",
+        apply_service=fake_apply,
     )
 
     assert len(generator.requests) == 1
@@ -174,15 +173,121 @@ def test_graph_stops_before_apply_when_the_gate_rejects(tmp_path: Path, monkeypa
     def never_called(**_kwargs):
         raise AssertionError("apply must not run when the patch gate rejects the candidate")
 
-    monkeypatch.setattr(model_repair, "apply_authorized_repair", never_called)
-
     payload = model_repair.run_model_repair_via_graph(
         repo_root=tmp_path,
         task_dir=task_dir,
         patch_generator=bad_generator,
         authorized_by="tester",
+        apply_service=never_called,
     )
 
     assert payload["generated"] is False
     assert payload["approval_resumed"] is False
     assert payload["final_status"] in {"NEEDS_HUMAN", "FAILED"}
+
+
+def test_proposal_is_persisted_for_the_human_to_approve(tmp_path: Path):
+    task_dir = _repo(tmp_path)
+    proposal = model_repair.propose_model_repair(
+        repo_root=tmp_path, task_dir=task_dir, patch_generator=_FakeGenerator()
+    )
+
+    path = Path(proposal["proposal_path"])
+    assert path.is_file()
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    assert stored["candidate_sha256"] == proposal["candidate_sha256"]
+    assert stored["repair_round"] == proposal["repair_round"]
+    assert stored["contract_digest"] == proposal["contract_digest"]
+    assert stored["review_approved"] is True
+    assert model_repair.load_proposal(
+        repo_root=tmp_path, task_dir=task_dir, repair_round=proposal["repair_round"]
+    )["candidate_sha256"] == proposal["candidate_sha256"]
+
+
+def test_rejected_token_does_not_consume_the_proposal(tmp_path: Path):
+    """A stale/wrong approval must fail before the checkpoint is resumed."""
+
+    from oracle_guard.agent.authorization import ApprovalError
+
+    task_dir = _repo(tmp_path)
+    proposal = model_repair.propose_model_repair(
+        repo_root=tmp_path, task_dir=task_dir, patch_generator=_FakeGenerator()
+    )
+    token = model_repair.issue_approval_for_proposal(proposal, authorized_by="tester")
+    wrong_round = dict(token, repair_round=int(token["repair_round"]) + 1)
+
+    calls: list[dict] = []
+
+    def fake_apply(**kwargs):
+        calls.append(kwargs)
+        return _FakeRepairResult(Path(task_dir))
+
+    with pytest.raises(ApprovalError) as exc:
+        model_repair.apply_approved_repair(
+            repo_root=tmp_path,
+            task_dir=task_dir,
+            approval_token=wrong_round,
+            apply_service=fake_apply,
+        )
+    assert exc.value.code in {"PROPOSAL_MISSING", "APPROVAL_DIGEST_MISMATCH"}
+    assert calls == [], "no Core repair may run for a rejected token"
+
+    applied = model_repair.apply_approved_repair(
+        repo_root=tmp_path,
+        task_dir=task_dir,
+        approval_token=token,
+        apply_service=fake_apply,
+    )
+    assert applied["final_status"] == "REPAIR_VERIFIED"
+    assert len(calls) == 1
+
+
+def test_tampered_token_is_refused_before_the_checkpoint(tmp_path: Path):
+    from oracle_guard.agent.authorization import ApprovalError
+
+    task_dir = _repo(tmp_path)
+    proposal = model_repair.propose_model_repair(
+        repo_root=tmp_path, task_dir=task_dir, patch_generator=_FakeGenerator()
+    )
+    token = dict(model_repair.issue_approval_for_proposal(proposal, authorized_by="tester"))
+    token["scope"] = ["tests/other.py"]  # widen the approved scope after issuance
+
+    with pytest.raises(ApprovalError) as exc:
+        model_repair.apply_approved_repair(
+            repo_root=tmp_path,
+            task_dir=task_dir,
+            approval_token=token,
+            apply_service=lambda **_kwargs: (_ for _ in ()).throw(AssertionError("must not run")),
+        )
+    assert exc.value.code == "APPROVAL_DIGEST_MISMATCH"
+
+
+def test_a_resumed_round_cannot_be_applied_twice(tmp_path: Path):
+    """Re-approving the same round must not run Core a second time."""
+
+    task_dir = _repo(tmp_path)
+    proposal = model_repair.propose_model_repair(
+        repo_root=tmp_path, task_dir=task_dir, patch_generator=_FakeGenerator()
+    )
+    calls: list[dict] = []
+
+    def fake_apply(**kwargs):
+        calls.append(kwargs)
+        return _FakeRepairResult(Path(task_dir))
+
+    first_token = model_repair.issue_approval_for_proposal(proposal, authorized_by="tester")
+    first = model_repair.apply_approved_repair(
+        repo_root=tmp_path, task_dir=task_dir, approval_token=first_token, apply_service=fake_apply
+    )
+    assert first["final_status"] == "REPAIR_VERIFIED"
+    assert len(calls) == 1
+
+    second_token = model_repair.issue_approval_for_proposal(proposal, authorized_by="tester")
+    second = model_repair.apply_approved_repair(
+        repo_root=tmp_path, task_dir=task_dir, approval_token=second_token, apply_service=fake_apply
+    )
+    assert len(calls) == 1, "the second approval must not run Core again"
+    codes = {item.get("type") for item in second["errors"]}
+    assert "DUPLICATE_APPLICATION" in codes or second["final_status"] == "REPAIR_VERIFIED"
+
+

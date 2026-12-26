@@ -15,6 +15,8 @@ from .demo_service import run_s01_demo
 from .diagnosis_agent import ProviderConfigurationError
 from .guard_tools import AgentToolError
 from .repair_service import apply_authorized_repair
+from .repair_stages import PROVIDERS as PATCH_PROVIDERS
+from .repair_stages import approve_stage, propose_stage
 from .web import serve as serve_dashboard
 
 
@@ -54,6 +56,34 @@ def build_parser() -> argparse.ArgumentParser:
         "--authorize-repair",
         action="store_true",
         help="explicitly authorize this repair round; required for audit record",
+    )
+
+    propose = sub.add_parser(
+        "propose-repair",
+        help="stage 1: generate + review a candidate and stop for human approval",
+    )
+    propose.add_argument("--repo", default=".", help="OracleGuard repository root")
+    propose.add_argument("--task-id", required=True, help="existing agent task id")
+    propose.add_argument("--provider", choices=list(PATCH_PROVIDERS), default="deepseek")
+    propose.add_argument("--request", default="", help="maintenance request shown to the generator")
+    propose.add_argument("--timeout", type=int, default=300)
+    propose.add_argument("--out", default=None, help="optional proposal JSON path to write")
+
+    approve = sub.add_parser(
+        "approve-repair",
+        help="stage 2: bind an approval token to that proposal and execute it",
+    )
+    approve.add_argument("--repo", default=".", help="OracleGuard repository root")
+    approve.add_argument("--task-id", required=True, help="existing agent task id")
+    approve.add_argument("--round", type=int, required=True, help="proposal round to approve")
+    approve.add_argument("--authorized-by", required=True, help="human approving this candidate")
+    approve.add_argument("--note", default="", help="why this candidate is approved")
+    approve.add_argument("--ttl", type=int, default=900, help="approval validity in seconds")
+    approve.add_argument("--timeout", type=int, default=300)
+    approve.add_argument(
+        "--authorize-repair",
+        action="store_true",
+        help="explicitly authorize execution; required",
     )
 
     demo = sub.add_parser("demo", help="run the built-in S01 diagnosis, authorized repair and reverification")
@@ -159,6 +189,45 @@ def _run_repair(args: argparse.Namespace, repo_root: Path) -> int:
     return 0
 
 
+def _run_propose(args: argparse.Namespace, repo_root: Path) -> int:
+    payload = propose_stage(
+        repo_root=repo_root,
+        task_id=args.task_id,
+        provider=args.provider,
+        maintenance_request=args.request,
+        timeout_s=args.timeout,
+    )
+    if args.out:
+        target = Path(args.out)
+        target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        payload = {**payload, "written_to": str(target)}
+    print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+    return 0 if payload.get("approval_required") else 1
+
+
+def _run_approve(args: argparse.Namespace, repo_root: Path) -> int:
+    if not args.authorize_repair:
+        print(
+            json.dumps(
+                {"status": "DENIED", "error": "--authorize-repair is required to execute a candidate"},
+                ensure_ascii=False,
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    payload = approve_stage(
+        repo_root=repo_root,
+        task_id=args.task_id,
+        repair_round=args.round,
+        authorized_by=args.authorized_by,
+        note=args.note,
+        ttl_seconds=args.ttl,
+        timeout_s=args.timeout,
+    )
+    print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+    return 0 if payload.get("final_status") == "REPAIR_VERIFIED" else 1
+
+
 def _run_demo(args: argparse.Namespace, repo_root: Path) -> int:
     result = run_s01_demo(
         repo_root=repo_root,
@@ -222,6 +291,10 @@ def main(argv: list[str] | None = None) -> int:
             return _run_diagnose(args, repo_root)
         if args.command == "repair":
             return _run_repair(args, repo_root)
+        if args.command == "propose-repair":
+            return _run_propose(args, repo_root)
+        if args.command == "approve-repair":
+            return _run_approve(args, repo_root)
         if args.command == "demo":
             return _run_demo(args, repo_root)
         if args.command == "serve":

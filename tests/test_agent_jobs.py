@@ -46,10 +46,12 @@ def _get(base: str, path: str):
 
 
 def _post(base: str, path: str, payload: dict):
+    with urlopen(base + "/api/session", timeout=10) as response:
+        token = json.loads(response.read().decode("utf-8"))["token"]
     request = Request(
         base + path,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "X-OracleGuard-Token": token},
         method="POST",
     )
     try:

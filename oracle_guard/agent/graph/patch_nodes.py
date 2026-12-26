@@ -12,7 +12,29 @@ from ..patches import (
 )
 from ..patches.generator import parse_structured_patch
 from ..storage import read_json
-from .state import AgentGraphState, GraphStatus
+from .state import AgentGraphState, GraphStatus, reset_round_fields
+
+
+def _evidence_audit(model_refs: list[str], required_refs: list[str]) -> dict[str, Any]:
+    """Keep the three evidence sets apart instead of silently merging them.
+
+    Previously every lost mutant id was appended to the model's evidence list,
+    which made the Reviewer's "lost evidence not addressed" check unreachable:
+    the gate always saw full coverage no matter what the model produced.
+    """
+
+    model = list(dict.fromkeys(str(item) for item in model_refs))
+    required = list(dict.fromkeys(str(item) for item in required_refs))
+    missing = [item for item in required if item not in model]
+    coverage = 1.0 if not required else round((len(required) - len(missing)) / len(required), 4)
+    return {
+        "model_refs": model,
+        "required_refs": required,
+        "missing_required": missing,
+        "coverage": coverage,
+        "auto_filled": False,
+        "confirmed_refs": None,
+    }
 
 
 def _t1_binding(state: AgentGraphState) -> tuple[str, str]:
@@ -24,9 +46,48 @@ def _t1_binding(state: AgentGraphState) -> tuple[str, str]:
     return t1["path"], t1["sha256_bytes"]
 
 
+def _latest_reverification(state: AgentGraphState) -> dict[str, Any]:
+    history = state.get("repair_history") or []
+    if not history:
+        return {}
+    latest = history[-1] or {}
+    reverification = latest.get("reverification")
+    return reverification if isinstance(reverification, dict) else {}
+
+
 def _lost_ids(state: AgentGraphState) -> list[str]:
+    """Use the newest Core evidence available, not the first-round snapshot.
+
+    After a failed round the initial ``lost`` list is stale: round 2 must be
+    driven by what the same-scope reverification of round 1 actually lost.
+    """
+
+    reverification = _latest_reverification(state)
+    lost = reverification.get("lost")
+    if isinstance(lost, list) and lost:
+        return [str(item) for item in lost]
     core = (state.get("verification_result") or {}).get("core") or {}
     return [str(item) for item in core.get("lost", [])]
+
+
+def _evidence_for_round(state: AgentGraphState, lost_ids: list[str]) -> list[dict[str, Any]]:
+    evidence = list(state.get("regression_evidence") or [])
+    reverification = _latest_reverification(state)
+    if reverification:
+        evidence.append(
+            {
+                "source": "latest_reverification",
+                "repair_round": int((state.get("repair_history") or [{}])[-1].get("repair_round", 0)),
+                "decision": reverification.get("decision"),
+                "lost": list(reverification.get("lost") or []),
+                "gained": list(reverification.get("gained") or []),
+            }
+        )
+    known = {str(item.get("mutant_id")) for item in evidence if item.get("mutant_id")}
+    for mutant in lost_ids:
+        if mutant not in known:
+            evidence.append({"mutant_id": mutant, "source": "latest_core"})
+    return evidence
 
 
 def generate_patch_node(state: AgentGraphState, deps: Any) -> dict[str, Any]:
@@ -53,7 +114,7 @@ def generate_patch_node(state: AgentGraphState, deps: Any) -> dict[str, Any]:
         target_path=target_path,
         original_sha256=original_sha,
         lost_ids=lost_ids,
-        evidence=state.get("regression_evidence") or [],
+        evidence=_evidence_for_round(state, lost_ids),
         user_request=state.get("maintenance_request") or state.get("user_goal", ""),
         target_content=target_content,
     )
@@ -67,7 +128,7 @@ def generate_patch_node(state: AgentGraphState, deps: Any) -> dict[str, Any]:
             "errors": [{"type": type(exc).__name__, "message": str(exc)[:2000], "node": "generate_patch"}],
         }
 
-    evidence_refs = list(dict.fromkeys([*(payload.get("evidence_refs") or []), *lost_ids]))
+    audit = _evidence_audit(payload.get("evidence_refs") or [], lost_ids)
     candidate, validation = prepare_patch_candidate(
         task_id=state["task_id"],
         repo_root=state["repository_path"],
@@ -76,7 +137,7 @@ def generate_patch_node(state: AgentGraphState, deps: Any) -> dict[str, Any]:
         candidate_text=payload["candidate_text"],
         repair_goal=payload.get("repair_goal", ""),
         expected_behavior=payload.get("expected_behavior", ""),
-        evidence_refs=evidence_refs,
+        evidence_refs=audit["model_refs"],
         round_no=request.round_no,
         allowed_paths=[target_path],
         required_evidence_ids=lost_ids,
@@ -87,10 +148,13 @@ def generate_patch_node(state: AgentGraphState, deps: Any) -> dict[str, Any]:
     )
 
     validation_data = validation.model_dump(mode="json")
+    round_reset = reset_round_fields(state)
     if candidate is None:
         return {
+            **round_reset,
             "final_status": GraphStatus.NEEDS_HUMAN,
             "verification_result": {"patch_validation": validation_data},
+            "evidence_audit": audit,
             "errors": [
                 {"type": "PatchValidationFailed", "message": item.message, "code": item.code}
                 for item in validation.errors
@@ -98,8 +162,10 @@ def generate_patch_node(state: AgentGraphState, deps: Any) -> dict[str, Any]:
         }
 
     return {
+        **round_reset,
         "repair_candidate": candidate.model_dump(mode="json"),
         "review_result": None,
+        "evidence_audit": audit,
         "verification_result": {"patch_validation": validation_data},
         "current_step": "generate_patch",
     }
@@ -137,8 +203,16 @@ def review_patch_node(state: AgentGraphState, deps: Any) -> dict[str, Any]:
         validation,
         lost_ids=_lost_ids(state),
     )
+    audit = dict(state.get("evidence_audit") or {})
+    required = list(audit.get("required_refs") or _lost_ids(state))
+    model_refs = list(audit.get("model_refs") or candidate.get("evidence_refs") or [])
+    audit["required_refs"] = required
+    audit["model_refs"] = model_refs
+    audit["confirmed_refs"] = [item for item in required if item in model_refs]
+    audit["coverage"] = 0.0 if not required else round(len(audit["confirmed_refs"]) / len(required), 4)
     return {
         "review_result": result.model_dump(mode="json"),
+        "evidence_audit": audit,
         "verification_result": {"patch_validation": validation.model_dump(mode="json")},
         "current_step": "review_patch",
     }

@@ -29,14 +29,26 @@ from .knowledge import KnowledgeStore, load_records, search as search_knowledge
 from .guard_tools import AgentToolError, resolve_within
 from .matrix_service import get_matrix_evidence, task_matrices
 from .repair_service import apply_authorized_repair
+from .repair_stages import PROVIDERS as PATCH_PROVIDERS
+from .repair_stages import approve_stage, propose_stage
+from .authorization import ApprovalError
 from .report_service import report_filename, render_acceptance_report, render_json_report
 from .terminology import terminology_payload
+from .web_security import (
+    SECURITY_HEADERS,
+    SecurityError,
+    SecurityPolicy,
+    check_host,
+    check_write_request,
+    inject_bootstrap,
+)
 from ..integrity import verify_verification_manifest
 from ..preflight import runtime_preflight
 
 TASK_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 DEFAULT_MANIFEST = "results/verification_manifests/S01_natural_list.json"
 DEFAULT_REPAIRED_FILE = "fixtures/repairs/S01_M012_repaired_candidate.py"
+SECURITY = SecurityPolicy()
 STREAM_TERMINAL_STATUSES = {
     "REPAIR_VERIFIED",
     "REPAIR_BUDGET_EXHAUSTED",
@@ -435,6 +447,57 @@ def repair(repo: Path, task_id: str, body: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def propose_repair(repo: Path, task_id: str, body: dict[str, Any]) -> dict[str, Any]:
+    """Stage 1: generate + gate + review a candidate and stop for a human."""
+
+    task_dir = _task_dir(repo, task_id)
+    if not (task_dir / "task.json").is_file():
+        raise HttpError(404, f"task not found: {task_id}")
+    provider = str(body.get("provider") or "deepseek").strip().lower()
+    if provider not in PATCH_PROVIDERS:
+        raise HttpError(400, f"provider must be one of {PATCH_PROVIDERS}")
+    try:
+        return propose_stage(
+            repo_root=repo,
+            task_id=task_id,
+            provider=provider,
+            maintenance_request=str(body.get("request") or ""),
+            timeout_s=int(body.get("timeout_s") or 300),
+        )
+    except ApprovalError as exc:
+        raise HttpError(400, f"{exc.code}: {exc.message}") from exc
+
+
+def approve_repair(repo: Path, task_id: str, body: dict[str, Any]) -> dict[str, Any]:
+    """Stage 2: bind an approval token to the proposal and execute it."""
+
+    task_dir = _task_dir(repo, task_id)
+    if not (task_dir / "task.json").is_file():
+        raise HttpError(404, f"task not found: {task_id}")
+    if body.get("authorize") is not True:
+        raise HttpError(400, "authorize must be true")
+    authorized_by = str(body.get("authorized_by") or "").strip()
+    if not authorized_by:
+        raise HttpError(400, "authorized_by is required")
+    try:
+        repair_round = int(body.get("repair_round") or 0)
+    except (TypeError, ValueError) as exc:
+        raise HttpError(400, "repair_round must be an integer") from exc
+    if repair_round <= 0:
+        raise HttpError(400, "repair_round is required")
+    try:
+        return approve_stage(
+            repo_root=repo,
+            task_id=task_id,
+            repair_round=repair_round,
+            authorized_by=authorized_by,
+            note=str(body.get("note") or ""),
+            timeout_s=int(body.get("timeout_s") or 300),
+        )
+    except ApprovalError as exc:
+        raise HttpError(400, f"{exc.code}: {exc.message}") from exc
+
+
 def make_handler(repo: Path):
     class DashboardHandler(BaseHTTPRequestHandler):
         server_version = "OracleGuardAgent/0.3"
@@ -442,11 +505,16 @@ def make_handler(repo: Path):
         def log_message(self, fmt: str, *args: Any) -> None:
             return
 
+        def _security_headers(self) -> None:
+            for name, value in SECURITY_HEADERS.items():
+                self.send_header(name, value)
+
         def _send_json(self, status: int, payload: Any) -> None:
             raw = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
+            self._security_headers()
             self.end_headers()
             self.wfile.write(raw)
 
@@ -455,6 +523,7 @@ def make_handler(repo: Path):
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
+            self._security_headers()
             self.end_headers()
             self.wfile.write(raw)
 
@@ -468,20 +537,28 @@ def make_handler(repo: Path):
                 f"attachment; filename=\"{filename}\"; filename*=UTF-8''{encoded_name}",
             )
             self.send_header("Content-Length", str(len(raw)))
+            self._security_headers()
             self.end_headers()
             self.wfile.write(raw)
 
         def _check_loopback_host(self) -> None:
-            host = self.headers.get("Host", "")
-            hostname = urlparse("http://" + host).hostname
-            if hostname not in {"127.0.0.1", "localhost", "::1"}:
-                raise HttpError(403, "only loopback Host headers are allowed")
+            try:
+                check_host(self.headers.get("Host", ""))
+            except SecurityError as exc:
+                raise HttpError(exc.status, exc.message) from exc
+
+        def _check_write_request(self) -> None:
+            length = int(self.headers.get("Content-Length") or 0)
+            try:
+                check_write_request(self.headers, length, SECURITY)
+            except SecurityError as exc:
+                raise HttpError(exc.status, exc.message) from exc
 
         def _body(self) -> dict[str, Any]:
             length = int(self.headers.get("Content-Length") or 0)
             if length <= 0:
                 return {}
-            if length > 1_000_000:
+            if length > SECURITY.max_body_bytes:
                 raise HttpError(413, "request body too large")
             try:
                 data = json.loads(self.rfile.read(length).decode("utf-8"))
@@ -542,6 +619,8 @@ def make_handler(repo: Path):
                 path = parsed.path
                 if path == "/":
                     self._send_html(DASHBOARD_HTML)
+                elif path == "/api/session":
+                    self._send_json(200, SECURITY.session_payload())
                 elif path == "/api/health":
                     self._send_json(200, {"ok": True, "service": "oracle-guard-agent"})
                 elif path == "/api/terminology":
@@ -622,7 +701,7 @@ def make_handler(repo: Path):
 
         def do_POST(self) -> None:  # noqa: N802
             try:
-                self._check_loopback_host()
+                self._check_write_request()
                 path = urlparse(self.path).path
                 body = self._body()
                 if path == "/api/diagnose":
@@ -633,6 +712,10 @@ def make_handler(repo: Path):
                     self._send_json(200, preflight(repo, body))
                 elif path == "/api/runtime-preflight":
                     self._send_json(200, runtime_preflight_api(repo, body))
+                elif propose_match := re.fullmatch(r"/api/runs/([A-Za-z0-9_-]+)/repair/propose", path):
+                    self._send_json(200, propose_repair(repo, propose_match.group(1), body))
+                elif approve_match := re.fullmatch(r"/api/runs/([A-Za-z0-9_-]+)/repair/approve", path):
+                    self._send_json(200, approve_repair(repo, approve_match.group(1), body))
                 elif match := re.fullmatch(r"/api/runs/([A-Za-z0-9_-]+)/repair", path):
                     self._send_json(200, repair(repo, match.group(1), body))
                 elif path == "/api/eval/run":
@@ -672,5 +755,7 @@ def make_handler(repo: Path):
 
 def serve(repo_root: str | Path, host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:
     repo = Path(repo_root).resolve()
+    global DASHBOARD_HTML
+    DASHBOARD_HTML = inject_bootstrap(DASHBOARD_HTML, SECURITY)
     httpd = ThreadingHTTPServer((host, port), make_handler(repo))
     return httpd
