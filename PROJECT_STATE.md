@@ -1,8 +1,8 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-26 Agent 工程升级审计与架构决策  
-> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化进入 P0：能力审计、分层映射、LangGraph/工具层/补丁授权/MCP/Eval 路线已落盘；全量 105 项测试与 Core self-check 通过；LangGraph/MCP 等新依赖尚未安装，真实模型动态补丁待授权；未 push/Release/公网部署**  
-> 分支：`agent-mvp`  
+> 最后更新：2026-12-26 A003 统一工具层与 Trace 骨架
+> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化进入 P0：能力审计、架构决策、统一 Tool Registry/Trace 骨架已落盘；全量 115 项测试通过；LangGraph/MCP 等新依赖尚未安装，真实模型动态补丁待授权；未 push/Release/公网部署**
+> 分支：`agent-mvp`
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
 ## 1. 恢复上下文
@@ -39,7 +39,15 @@
 - 新增 `ARCHITECTURE_DECISIONS.md`：确认确定性 Core 权威、绞杀者增量迁移、LangGraph 1.x 状态图、统一工具层、补丁哈希授权、离线 Fake Model 优先、MCP stdio 优先和单机 Job 先于 Celery。
 - 包索引候选版本：`langgraph==1.3.6`、`langgraph-checkpoint-sqlite==3.2.0`、`mcp==2.4.1`；尚未安装，依赖兼容性和锁定结果待下一阶段验证。
 - 本轮实测：`pytest -q tests` 退出码 0（105 个测试点）；`oracle_guard self-check` 返回 `VERIFIED`，Core 范围 65 项，S01 仍为 `REGRESSION/Lost=[M012]`。
-- 下一模块：统一 Tool Registry 与 trace 骨架，随后接入 LangGraph Supervisor 路由；不发起付费模型批量调用，不把预置修复候选称为 LLM 动态补丁。
+- 下一模块：LangGraph Supervisor 状态图；不发起付费模型批量调用，不把预置修复候选称为 LLM 动态补丁。
+
+## 1.8 统一 Tool Registry 与 Trace 骨架（2026-12-26）
+
+- 新增 `oracle_guard/agent/tools/`：`ToolRegistry`、`ToolDefinition`、`ToolContext`、结构化 `ToolCallResult` 和 OpenAI function schema；参数由 Pydantic 校验，写工具强制声明人工审批，未授权时不进入 handler。
+- 首批接入 8 个工具：`inspect_repository`、`inspect_changes`、`check_manifest`、`run_preflight`、`verify_acceptance`、`get_task_status`、`get_regression_evidence`、`export_report`，复用现有 Git、Manifest、预检、Core verify、矩阵和报告服务。
+- 新增 `oracle_guard/agent/tracing/`：按 span 记录工具名、耗时、状态、错误类型、输入输出摘要和任务元数据，支持 JSONL 落盘及密钥类字段脱敏。
+- 新增 `tests/test_agent_tools.py` 10 项测试，覆盖 schema、未知工具、参数错误、写工具审批、trace 脱敏、无 Git 降级、Manifest 缺失/路径穿越、任务状态和预检委托；`pytest -q tests` 全量通过（72+43 个测试点）。
+- 边界：本阶段只做工具适配和审计骨架，尚未接入 LangGraph 节点、MCP Server、动态补丁写入或真实模型；`verify_acceptance` 会启动 Core 子进程，但单元测试未触发真实验收。
 
 ## 2. 已验证基线与 M1 结果
 
