@@ -16,6 +16,7 @@ from typing import Any
 
 from ..contracts import TaskStatus
 from ..guard_tools import AgentToolError, resolve_within
+from ..knowledge import KnowledgeStore, load_records, search as search_knowledge
 from ..patches import prepare_patch_candidate, review_patch
 from ..storage import read_json
 from .runtime import create_task_graph_runtime
@@ -53,6 +54,21 @@ def _load_lost(task_dir: Path, task: dict[str, Any]) -> list[str]:
     return [str(item) for item in (lost or [])]
 
 
+def _retrieve_knowledge(repo: Path, target_path: str, lost: list[str]) -> list[dict[str, Any]]:
+    """Best-effort retrieval over curated + harvested knowledge for this repair."""
+
+    try:
+        records = load_records(
+            repo / "eval" / "knowledge_seed.jsonl", KnowledgeStore(repo).path
+        )
+        query = " ".join([target_path, *lost]).strip()
+        if not query:
+            return []
+        return search_knowledge(records, query, top_k=3)
+    except Exception:  # noqa: BLE001 - knowledge must never block a repair
+        return []
+
+
 def build_authorized_repair_state(
     *,
     repo_root: str | Path,
@@ -86,6 +102,7 @@ def build_authorized_repair_state(
 
     lost = _load_lost(directory, task)
     next_round = int(task.get("repair_round", 0)) + 1
+    knowledge_hits = _retrieve_knowledge(repo, t1_rel, lost)
 
     candidate, report = prepare_patch_candidate(
         task_id=str(task["task_id"]),
@@ -139,6 +156,7 @@ def build_authorized_repair_state(
             "authorization_note": authorization_note,
             "repair_round": int(task.get("repair_round", 0)),
             "execution_budget": dict(task.get("budget") or {}),
+            "retrieved_knowledge": knowledge_hits,
         }
     )
     return state
@@ -228,6 +246,7 @@ def run_authorized_repair_via_graph(
         raise AgentToolError(detail)
 
     payload = dict(repair_result)
+    payload["knowledge_hits"] = list(final_state.get("retrieved_knowledge") or [])
     payload["graph"] = {
         "final_status": final_state.get("final_status"),
         "repair_applied": bool(final_state.get("repair_applied")),

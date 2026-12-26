@@ -105,6 +105,8 @@ START
 
 **检索方案**：先关键词/BM25 与结构化过滤，再按数据规模引入本地 Embedding 和轻量向量库；通过无检索、关键词、向量、混合检索对照证明收益，不预设向量检索必然更好。
 
+**落地记录（2026-12-26，A008 slice 3）**：`agent/knowledge/` 实现三级证据（`VERIFIED`/`OBSERVED`/`HYPOTHESIS`）、JSONL 记忆库、从任务审计 harvest（仅 `REPAIR_VERIFIED` + `NO_OBSERVED_REGRESSION` + Reviewer 通过写 `VERIFIED`）、BM25 与结构化混合检索，以及 `none`/`keyword`/`hybrid` 离线对照。实测（10 条种子知识、10 个人工用例、k=3、门槛 `VERIFIED`）：recall@3 与 MRR 为 `none` 0.000/0.000、`keyword` 0.900/0.850、`hybrid` 0.900/0.850；放宽到 `OBSERVED` 后 keyword/hybrid 均 1.000。**结论：当前语料规模下关键词检索饱和，暂不引入 Embedding/向量库**；数据量或查询歧义上升后，再以同一对照口径评估向量与混合检索。
+
 ## ADR-009：MCP 优先 stdio，A2A 后置
 
 **决策**：P0/P1 间使用官方 MCP Python SDK 实现 stdio Server，先暴露只读验收与报告工具；写修复工具仍保留人工授权和本地边界。A2A 等 MCP、任务状态和报告契约稳定后再作为独立服务协议扩展。

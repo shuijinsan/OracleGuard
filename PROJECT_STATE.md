@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-26 Web 授权修复接入 LangGraph 运行时 + 单机异步 Job（1.14/1.15）
-> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、基础轨迹面板、授权图节点到既有修复/复验服务的桥接、Web 授权修复走图运行时（SQLite checkpoint + 哈希不一致拒绝）、单机异步 Job（幂等/协作取消/重启恢复）；全量 152 项测试通过、HTTP+真实 Core 端到端 10/10 与 Job 冒烟 9/9 通过；RAG/长期记忆、SSE 与完整 Eval 工作台、真实模型动态补丁待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
+> 最后更新：2026-12-26 跨任务记忆与检索对照（1.16）
+> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、轨迹面板、授权图节点到既有修复/复验服务的桥接、Web 授权修复走图运行时（SQLite checkpoint）、单机异步 Job（幂等/协作取消/重启恢复）、跨任务记忆与检索对照；全量 159 项测试通过、HTTP+真实 Core 端到端 10/10 与 Job 冒烟 9/9 通过；SSE/完整 Eval 工作台、自动续跑、真实模型动态补丁待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
 > 分支：`agent-mvp`
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -113,6 +113,16 @@
 - Web 新增 `POST /api/jobs`（202，要求 `manifest`）、`GET /api/jobs`、`GET /api/jobs/<job_id>`（不存在返回 404）；同步 `/api/diagnose` 保留，前端无需改动即可继续用旧路径。
 - 验证：新增 `tests/test_agent_jobs.py` 8 项（成功落 task_id、幂等复用、失败记录、启动前取消、运行中协作取消、重启 `INTERRUPTED`、API 列表/校验/404、HTTP 后台诊断），全量 `pytest -q tests` 152 项通过；`e2e/job_smoke.py` 真实 HTTP+真实 Core 9/9 通过（任务 `og_20261226T081411Z`，`REGRESSION`，同幂等键二次提交 `reused=True` 且仅 1 条记录）。
 - 未完成边界：无自动续跑（`INTERRUPTED` 只作记录与提示）、无超时强制中断（`timeout_s` 记录在案，Core 超时仍由 worker 预算控制）、无多机 Worker/重投递；RAG 与长期记忆未开始。
+
+## 1.16 跨任务记忆与检索对照（2026-12-26，A008 slice 3）
+
+- 新增 `oracle_guard/agent/knowledge/`：`KnowledgeRecord` 带三级证据（`VERIFIED` / `OBSERVED` / `HYPOTHESIS`）、`KnowledgeStore` 以 JSONL 持久化（默认 `agent_runs/_knowledge/knowledge.jsonl`，运行数据不入库）、`harvest_task`/`harvest_all` 从既有任务 `repairs/round_*/` 审计派生记录。
+- 升级规则（ADR-008）：只有 `status=REPAIR_VERIFIED` + `core_decision=NO_OBSERVED_REGRESSION` + Reviewer `approved` 三条同时成立才写 `VERIFIED`；其余修复尝试写 `OBSERVED` 且 `kind=failure_mode`，不参与“已验证经验”召回。
+- 检索 `retrieval.py`：`none`（无检索基线）/`keyword`（BM25，中文字符 + bigram + ASCII 词）/`hybrid`（BM25 + 变异体编号、文件名、证据等级结构化加权），默认 `min_evidence=VERIFIED`，返回命中理由与来源。
+- 离线对照 `evaluation.py` + `python -m oracle_guard.agent.knowledge --compare`：10 条人工种子知识、10 个人工用例，k=3、门槛 VERIFIED 时，`none` recall@3 = 0.000 / MRR 0.000，`keyword` 0.900 / 0.850，`hybrid` 0.900 / 0.850；唯一未命中用例 C009 的目标记录只有 `OBSERVED` 证据，把门槛放宽到 `OBSERVED` 后 keyword/hybrid 均升到 1.000。**结论：本数据集上关键词检索已饱和，结构化加权没有可测增益，尚无证据支持引入向量检索。**
+- 接入：`GET /api/knowledge?q=&mode=&top_k=&min_evidence=`；授权修复入口在建图状态时检索知识并写入 `retrieved_knowledge`（检索失败只降级为空，不阻塞修复），修复响应新增 `knowledge_hits`。
+- 验证：新增 `tests/test_agent_knowledge.py` 7 项（持久化去重、harvest 证据分层、模式与证据门槛、结构化加权排序、分词、离线对照真实数字、API 400/命中），全量 `pytest -q tests` 159 项通过；本机 `--harvest` 扫描 11 个历史任务生成 8 条记忆记录（10 条种子 + 8 条记忆 = 18 条）。
+- 未完成边界：无向量检索、无 Embedding、无跨会话记忆压缩；`OBSERVED` 记录默认不可召回，需显式放宽门槛；Job 仍无自动续跑。
 
 ## 2. 已验证基线与 M1 结果
 

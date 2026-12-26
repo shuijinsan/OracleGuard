@@ -23,6 +23,8 @@ from .diagnosis_agent import ProviderConfigurationError
 from .evaluation import build_task_trajectory
 from .graph.web_repair import run_authorized_repair_via_graph
 from .jobs import JobNotFound, JobRunner
+from .knowledge import MODES as KNOWLEDGE_MODES
+from .knowledge import KnowledgeStore, load_records, search as search_knowledge
 from .guard_tools import AgentToolError, resolve_within
 from .matrix_service import get_matrix_evidence, task_matrices
 from .repair_service import apply_authorized_repair
@@ -302,6 +304,29 @@ _JOB_RUNNERS: dict[str, JobRunner] = {}
 _JOB_LOCK = threading.Lock()
 
 
+def knowledge_payload(
+    repo: Path,
+    query: str,
+    *,
+    mode: str = "hybrid",
+    top_k: int = 5,
+    min_evidence: str = "VERIFIED",
+) -> dict[str, Any]:
+    """Search curated seed knowledge plus harvested task memory."""
+
+    if mode not in KNOWLEDGE_MODES:
+        raise HttpError(400, f"mode must be one of {', '.join(KNOWLEDGE_MODES)}")
+    records = load_records(repo / "eval" / "knowledge_seed.jsonl", KnowledgeStore(repo).path)
+    return {
+        "mode": mode,
+        "records": len(records),
+        "min_evidence": min_evidence,
+        "hits": search_knowledge(
+            records, query, mode=mode, top_k=top_k, min_evidence=min_evidence
+        ),
+    }
+
+
 def job_runner(repo: Path) -> JobRunner:
     """Return the process-wide background job runner for one repository."""
 
@@ -410,6 +435,18 @@ def make_handler(repo: Path):
                     self._send_json(200, {"candidates": list_repair_candidates(repo)})
                 elif path == "/api/jobs":
                     self._send_json(200, {"jobs": job_runner(repo).list()})
+                elif path == "/api/knowledge":
+                    params = parse_qs(parsed.query)
+                    self._send_json(
+                        200,
+                        knowledge_payload(
+                            repo,
+                            params.get("q", [""])[0],
+                            mode=params.get("mode", ["hybrid"])[0],
+                            top_k=int(params.get("top_k", ["5"])[0]),
+                            min_evidence=params.get("min_evidence", ["VERIFIED"])[0],
+                        ),
+                    )
                 elif job_match := re.fullmatch(r"/api/jobs/([A-Za-z0-9_-]+)", path):
                     self._send_json(200, job_runner(repo).get(job_match.group(1)))
                 elif report_match := re.fullmatch(

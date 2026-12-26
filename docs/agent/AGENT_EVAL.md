@@ -55,6 +55,20 @@ Web 授权修复入口（`POST /api/tasks/<task_id>/repair`）已切换到图运
 
 真实端到端证据：`e2e/web_repair_graph_smoke.py` 用 HTTP 跑一次诊断和一次授权修复（各启动一次真实 Core 子进程），10/10 检查覆盖状态、Lost 清空、`graph.final_status`、5 条图 span、图事件、`patch_review.json` 与 `graph_checkpoints.sqlite`；本轮真实任务 `og_20261226T080619Z`。
 
+## 知识检索对照（A008 slice 3）
+
+`python -m oracle_guard.agent.knowledge --root . --compare`（可选 `--top-k`、`--min-evidence`）对同一批用例比较三种模式：`none` 为不检索基线，`keyword` 为 BM25，`hybrid` 额外加变异体编号、文件名、证据等级的结构化加权。指标是 recall@k、MRR、命中率与未命中用例清单。
+
+当前实测（10 条人工种子知识 `eval/knowledge_seed.jsonl`、10 个人工用例 `eval/retrieval_cases.json`、k=3、门槛 `VERIFIED`）：
+
+| 模式 | recall@3 | MRR | 命中率 |
+|---|---|---|---|
+| 无检索 | 0.000 | 0.000 | 0.000 |
+| 关键词 BM25 | 0.900 | 0.850 | 0.900 |
+| 混合 | 0.900 | 0.850 | 0.900 |
+
+唯一未命中用例 C009 的目标记录只有 `OBSERVED` 证据，把门槛放宽到 `OBSERVED` 后 keyword/hybrid 均升到 1.000——这说明证据门槛真实生效，而不是排序失效。该结果同时说明：此规模下关键词检索已饱和，没有证据支持引入向量检索；用例集很小，只用于相对比较，不能当作模型效果或业务收益。
+
 ## 边界
 
 本评测是离线规则与回放评测，不代表真实 LLM 通过率、offer 概率或线上效果。真实模型 Eval 需固定模型版本、Prompt、样本、温度、成本预算和人工复核标准后单独执行。

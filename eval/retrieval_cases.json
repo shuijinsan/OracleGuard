@@ -1,0 +1,66 @@
+{
+  "schema_version": "og.retrieval_cases.v1",
+  "note": "小规模人工用例，只用于比较无检索/关键词/混合检索的相对表现，不代表模型效果。默认只召回 VERIFIED 记录。",
+  "cases": [
+    {
+      "case_id": "C001",
+      "query": "S01 natural_list M012 丢失 怎么修",
+      "expected_ids": ["case_s01_m012"],
+      "note": "变异体编号 + 函数名"
+    },
+    {
+      "case_id": "C002",
+      "query": "natural_list_stress_candidate.py 修复后 T1 得分",
+      "expected_ids": ["case_s01_m012"],
+      "note": "只给文件名，混合模式的文件名加权应起作用"
+    },
+    {
+      "case_id": "C003",
+      "query": "审批等待中的候选哈希不一致 能不能恢复",
+      "expected_ids": ["rule_approval_pending_hash"],
+      "note": "checkpoint 审批语义"
+    },
+    {
+      "case_id": "C004",
+      "query": "候选文件 UTF-8 字节哈希 换行导致不一致",
+      "expected_ids": ["rule_sha_bytes"],
+      "note": "哈希按字节计算"
+    },
+    {
+      "case_id": "C005",
+      "query": "补丁门禁 路径白名单 语法检查 危险调用",
+      "expected_ids": ["rule_gate_before_apply"],
+      "note": "门禁顺序"
+    },
+    {
+      "case_id": "C006",
+      "query": "复验新检出 M006 M007 M008 M009 和恢复丢失怎么区分",
+      "expected_ids": ["case_s01_gained"],
+      "note": "gained 与 lost 的区别"
+    },
+    {
+      "case_id": "C007",
+      "query": "重复提交长任务 幂等键 重启后 INTERRUPTED",
+      "expected_ids": ["rule_job_idempotency"],
+      "note": "Job 语义"
+    },
+    {
+      "case_id": "C008",
+      "query": "复验能不能改 expected IDs 或冻结变异集",
+      "expected_ids": ["rule_t1_frozen"],
+      "note": "冻结项边界"
+    },
+    {
+      "case_id": "C009",
+      "query": "空列表 恒真断言 为什么还是没检出边界",
+      "expected_ids": ["mode_boundary_empty_list"],
+      "note": "目标记录只有 OBSERVED 证据，默认 VERIFIED 过滤下应召回失败，用于验证证据门槛真实生效"
+    },
+    {
+      "case_id": "C010",
+      "query": "怎么避免同一个任务被执行两次",
+      "expected_ids": ["rule_job_idempotency"],
+      "note": "口语化提问，不含术语"
+    }
+  ]
+}
