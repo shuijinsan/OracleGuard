@@ -103,8 +103,8 @@
 | A004 | P0 | LangGraph Supervisor 状态图 | DONE | 安装并验证 `langgraph==1.3.6`、`langgraph-checkpoint-sqlite==3.2.0`；新增 `agent/graph/`、`AgentGraphState`、Supervisor 条件路由、审批中断/恢复、预算/证据不足分支、节点 trace、内存与 SQLite checkpoint；新增 7 项测试，全量 122 项通过。Core/修复服务的完整生产节点适配与动态补丁在 A005 继续 |
 | A005 | P0 | Repair/Reviewer 与动态补丁 | PARTIAL | 已完成结构化补丁 Schema、Prompt/JSON 解析、目标哈希/路径/语法/危险调用/证据门禁、确定性 Reviewer、图内生成→审查→授权等待，以及授权后到 `apply_authorized_repair`/同范围 Core 复验的桥接；修复轮持久化 `patch_candidate.json`、`patch_review.json`。真实付费 LLM 动态补丁生成仍待固定样本与成本授权 |
 | A006 | P0 | MCP Server 与真实 Client 验证 | DONE | 安装并验证 `mcp==2.4.1`、`pydantic==2.14.4`；新增 `mcp_server/`，通过统一工具层暴露 7 个只读工具、2 个 Resources 和诊断 Prompt，提供 stdio 入口与 Client 配置示例；新增 2 项协议/真实子进程测试，全量 132 项通过、`pip check` 无冲突。未暴露补丁应用或修复执行工具 |
-| A007 | P0 | 基础 Agent Eval 与网页轨迹 | PARTIAL | 已新增离线行为评测集、路由/轨迹策略/工具安全指标、`oracleguard-eval` 入口、任务轨迹聚合 API 与专业轨迹面板；新增图任务运行时，将 supervisor/node 事件追加到 `events.jsonl`、span 追加到 `trace.jsonl`，轨迹页读取修复轮 Reviewer 审计；新增桥接测试后全量 141 项通过。现有 Web 修复按钮仍直接调用旧修复服务，尚未切换为 LangGraph 任务运行时 |
-| A008 | P1 | RAG、长期记忆、SQLite 恢复与异步 Job | TODO | 按 ADR-007/008 分模块实现，并补跨任务记忆、重启恢复和后台任务测试 |
+| A007 | P0 | 基础 Agent Eval 与网页轨迹 | PARTIAL | 已新增离线行为评测集、路由/轨迹策略/工具安全指标、`oracleguard-eval` 入口、任务轨迹聚合 API 与专业轨迹面板；新增图任务运行时，将 supervisor/node 事件一次性追加到 `events.jsonl`（已修双写）、span 追加到 `trace.jsonl`，轨迹页读取修复轮 Reviewer 审计；Web 授权修复入口已切换到图运行时并落 SQLite checkpoint；全量 144 项通过，HTTP+真实 Core 端到端 10/10。真实模型 Eval 与浏览器轨迹验收仍待做 |
+| A008 | P1 | RAG、长期记忆、SQLite 恢复与异步 Job | TODO | 按 ADR-007/008 分模块实现，并补跨任务记忆、重启恢复和后台任务测试。修复链的 SQLite checkpoint 已在 A007 增量中落地（跨 HTTP 请求 resume + 硬终态/哈希不一致拒绝），A008 继续补进程重启恢复、长任务后台化与跨任务记忆 |
 | A009 | P1 | FastAPI/SSE、Docker Compose 与完整 Eval 工作台 | TODO | 单机 Job 闭环后评估迁移收益；不把当前标准库服务直接称为异步队列 |
 | A010 | P2 | A2A、Redis/Celery、多模型路由与分布式部署 | TODO | 以真实协议、多 Worker 和资源测试作为验收依据 |
 

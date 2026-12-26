@@ -211,14 +211,13 @@ def _wrap_node(name: str, handler: NodeHandler, deps: GraphDeps) -> Callable[[Ag
 
 def _supervisor_node(state: AgentGraphState, deps: GraphDeps) -> dict[str, Any]:
     next_node = route_supervisor(state)
-    update = {
+    # The node wrapper appends and persists the returned events exactly once.
+    return {
         "active_agent": GraphNode.SUPERVISOR,
         "current_step": next_node,
         "visited": [GraphNode.SUPERVISOR],
         "events": [{"type": "supervisor_routed", "next": next_node}],
     }
-    _persist_events(deps, update["events"])
-    return update
 
 
 def build_agent_graph(

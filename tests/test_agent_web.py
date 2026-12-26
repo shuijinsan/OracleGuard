@@ -376,14 +376,63 @@ def test_repair_endpoint_requires_authorization(client, monkeypatch):
     assert "authorize" in body["error"]
 
 
+def _persisted_repair_task(repo: Path, task_id: str) -> Path:
+    from oracle_guard.integrity import file_sha
+
+    t1 = repo / "t1_test.py"
+    t1.write_text("def test_t1():\n    assert True\n", encoding="utf-8")
+    manifest = repo / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "schema_version": "og.verify.v1",
+                "function": "natural_list",
+                "baseline": {"path": "baseline.py", "sha256_bytes": "baseline"},
+                "tests": {
+                    "t0": {"path": "t1_test.py", "sha256_bytes": file_sha(t1)},
+                    "t1": {"path": "t1_test.py", "sha256_bytes": file_sha(t1)},
+                },
+                "mutants": {"path": "mutants.json", "sha256_bytes": "mutants"},
+                "expected_mutant_ids": ["M012"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (repo / "repair_candidate.py").write_text(
+        "def test_t1():\n    assert True\n\n\ndef test_m012():\n    assert True\n",
+        encoding="utf-8",
+    )
+    task_dir = repo / "agent_runs" / task_id
+    task_dir.mkdir(parents=True)
+    (task_dir / "task.json").write_text(
+        json.dumps(
+            {
+                "task_id": task_id,
+                "status": "AWAITING_REPAIR_AUTHORIZATION",
+                "repo_root": str(repo),
+                "manifest_path": str(manifest),
+                "task_dir": str(task_dir),
+                "events_path": str(task_dir / "events.jsonl"),
+                "core_decision": "REGRESSION",
+                "core_exit_code": 1,
+                "lost": ["M012"],
+                "repair_round": 0,
+                "budget": {"max_repair_rounds": 2},
+            }
+        ),
+        encoding="utf-8",
+    )
+    return task_dir
+
+
 def test_repair_endpoint_returns_verified_result(client, monkeypatch):
     base, repo = client
-    task_dir = repo / "agent_runs" / "og_repair_ok"
-    task_dir.mkdir(parents=True)
+    task_id = "og_repair_ok"
+    task_dir = _persisted_repair_task(repo, task_id)
 
     def fake_repair(**kwargs):
         return RepairResult(
-            task_id="og_repair_ok",
+            task_id=task_id,
             round=1,
             status=TaskStatus.REPAIR_VERIFIED,
             authorized_by=kwargs["authorized_by"],
@@ -394,7 +443,7 @@ def test_repair_endpoint_returns_verified_result(client, monkeypatch):
             candidate_sha256="new",
             diff_path=str(task_dir / "repair.diff"),
             authorization_path=str(task_dir / "authorization.json"),
-            repair_manifest_path=str(task_dir / "manifest.json"),
+            repair_manifest_path=str(task_dir / "repairs" / "round_1" / "repair_manifest.json"),
             verify_dir=str(task_dir / "verify"),
             core_exit_code=0,
             core_decision="NO_OBSERVED_REGRESSION",
@@ -404,13 +453,20 @@ def test_repair_endpoint_returns_verified_result(client, monkeypatch):
     monkeypatch.setattr(web, "apply_authorized_repair", fake_repair)
     status, body = _post(
         base,
-        "/api/runs/og_repair_ok/repair",
-        {"authorize": True, "authorized_by": "tester", "authorization_note": "ok"},
+        f"/api/runs/{task_id}/repair",
+        {
+            "authorize": True,
+            "authorized_by": "tester",
+            "authorization_note": "ok",
+            "repaired_file": "repair_candidate.py",
+        },
     )
 
     assert status == 200
     assert body["status"] == "REPAIR_VERIFIED"
     assert body["lost"] == []
+    assert body["graph"]["final_status"] == "REPAIR_VERIFIED"
+    assert (task_dir / "trace.jsonl").is_file()
 
 
 def test_markdown_and_json_report_export(client):

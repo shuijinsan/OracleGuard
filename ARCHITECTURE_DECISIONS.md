@@ -35,6 +35,8 @@ oracle_guard/agent/
 
 **已验证版本**：`langgraph==1.3.6`、`langgraph-checkpoint-sqlite==3.2.0` 已安装到项目 `.venv` 并写入 `pyproject.toml`；A004 状态图、审批恢复和 SQLite checkpoint 测试通过。
 
+**Adoption 落地（2026-12-26）**：授权修复链已全部经图运行（Web 与 CLI 入口一致），跨 HTTP 请求用任务级 SQLite checkpoint 恢复；`diagnose` 主流程仍保留既有线性状态机，迁移需单独评估范围与回滚路径。
+
 **统一状态**：新增 `AgentGraphState`，覆盖任务、仓库、Manifest、计划、当前节点、工具调用/结果、验收结果、证据、补丁、审查、授权、轮次、Token、预算、错误和报告。旧 `TaskState` 继续作为任务目录持久化模型，由图节点映射更新。
 
 **核心路由**：
@@ -78,6 +80,8 @@ START
 **P0 范围**：优先修复测试代码；业务代码修改必须显式标记为更高风险并单独授权。内置 S01 人工候选保留为离线确定性回归基线，不被 LLM 生成路径替换。
 
 **审计落地（2026-12-26）**：图修复应用前校验候选 UTF-8 字节 SHA-256、人工授权状态和确定性 Reviewer 结果；修复服务完成后，轮次目录额外保存 `patch_candidate.json` 与 `patch_review.json`。历史修复轮没有结构化 Review 文件时，轨迹视图显示“未记录”，不回填虚构通过结论。
+
+**Web 入口落地（2026-12-26）**：`POST /api/tasks/<task_id>/repair` 不再直接调用修复服务，而是先构造授权状态（门禁 + Reviewer 先行，任一失败即拒绝且不建目录），再经 `run_authorized_repair_via_graph` 在任务目录的 `graph_checkpoints.sqlite` 上 `invoke()`/`resume()`；checkpoint 中待审批候选与本次哈希不一致、或任务已进入硬终态时拒绝恢复，防止批准被套用到另一份候选。
 
 ## ADR-006：离线 Fake Model 与真实模型调用分离
 

@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-26 A005/A007 生产修复桥接与图 Trace 落盘增量
-> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、基础轨迹面板，以及授权图节点到既有修复/复验服务的桥接；全量 141 项测试通过；Web 修复入口切换到图运行时、真实模型 Eval 与浏览器轨迹验收待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
+> 最后更新：2026-12-26 Web 授权修复接入 LangGraph 运行时与 SQLite checkpoint（1.14）
+> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、基础轨迹面板、授权图节点到既有修复/复验服务的桥接，以及 Web 授权修复入口切换到图运行时（含 SQLite checkpoint 与 checkpoint 级并发保护）；全量 144 项测试通过、HTTP+真实 Core 端到端 10/10 通过；真实模型动态补丁、RAG/记忆、异步 Job、浏览器轨迹验收待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
 > 分支：`agent-mvp`
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -92,7 +92,17 @@
 - 每个修复轮额外写入 `patch_candidate.json` 与 `patch_review.json`；轨迹聚合和 Web run detail 读取结构化 Reviewer，不再把无 Review 证据的旧轮次显示为“门禁通过”。
 - 新增 `agent/graph/runtime.py` 任务级运行时：绑定 `agent_runs/<task_id>/`，创建 `trace.jsonl` TraceRecorder、默认工具 Registry，并把 supervisor/node 事件追加到既有 `events.jsonl`；提供 checkpoint 恢复入口。
 - 新增 `tests/test_graph_repair_bridge.py` 5 项测试，覆盖未授权零调用、哈希不匹配零调用、图路由到修复服务、真实修复服务/fake Core 审计落盘、任务运行时事件与 trace 落盘；同步扩展轨迹聚合测试。全量 `pytest -q tests` 通过（72+69 个测试点），离线 Eval CLI 仍为 15/15 路由、6/6 轨迹策略、10 工具安全检查 PASS，Dashboard 内嵌 JS 通过 Node 语法检查。
-- 未完成边界：现有 Web 授权修复按钮仍直接调用 `apply_authorized_repair`，尚未改为 `create_task_graph_runtime(...).resume(...)`；跨 HTTP 请求的 SQLite checkpoint 生命周期、A008 异步 Job/SSE 和真实 LLM 补丁批量 Eval 未实现。本轮测试通过 monkeypatch 替换 Core 子进程，未启动新的 40–60 秒真实变异验收。
+- 未完成边界：现有 Web 授权修复按钮仍直接调用 `apply_authorized_repair`，尚未改为 `create_task_graph_runtime(...).resume(...)`（**该边界已在 1.14 消除**）；跨 HTTP 请求的 SQLite checkpoint 生命周期、A008 异步 Job/SSE 和真实 LLM 补丁批量 Eval 未实现。本轮测试通过 monkeypatch 替换 Core 子进程，未启动新的 40–60 秒真实变异验收。
+
+## 1.14 Web 授权修复接入图运行时与 SQLite checkpoint（2026-12-26）
+
+- 新增 `oracle_guard/agent/graph/web_repair.py`：`build_authorized_repair_state()` 从真实 `task.json`、`diagnosis.json` 与 Manifest 还原任务事实（T1 路径、字节哈希、Lost 证据），先过 `prepare_patch_candidate` 门禁、再过确定性 `review_patch`，任一失败直接抛 `AgentToolError` 并且不创建任何修复目录；`run_authorized_repair_via_graph()` 用任务目录内 `graph_checkpoints.sqlite`（`SqliteSaver` + `setup()`）作为跨请求 checkpoint，绑定 `create_task_graph_runtime(..., extra_services={"apply_authorized_repair": ...})`，无 checkpoint 时 `invoke()`、有 `APPROVAL_PENDING` 时 `resume({approval_status: APPROVED})`。
+- checkpoint 级并发保护：已进入硬终态（如 `REPAIR_VERIFIED`/`NEEDS_HUMAN`/`FAILED`）的任务拒绝重复修复；待审批 checkpoint 的候选哈希与本次提交不一致时拒绝恢复，避免把 A 候选的批准套用到 B 候选。
+- `web.py` 的 `POST /api/tasks/<id>/repair` 改为调用 `run_authorized_repair_via_graph`，HTTP 响应结构保持兼容，并新增 `graph` 字段（`final_status`、`repair_applied`、`repair_round`、`staged_repair_file`、`checkpoint`、`trace`）；`_rounds()` 输出补充 `review` 与 `candidate_audit`。
+- 修复图事件重复写问题：`_supervisor_node` 原先自己 `_persist_events` 一次，节点包装器又写一次，导致 `supervisor_routed`、`graph_node_completed{supervisor}` 双写、轨迹 `graph_nodes` 出现重复节点；本轮移除节点内重复落盘，事件统一由包装器写一次，并在桥接测试中断言 supervisor 事件条数与路由顺序。
+- 新增 `tests/test_web_repair_graph.py` 3 项（门禁拒绝零调用零目录、图运行时成功并落 trace/events/checkpoint、pending 哈希不同被拒），改写 `tests/test_agent_web.py::test_repair_endpoint_returns_verified_result` 为真实 `task.json`+Manifest+T1+候选文件的 HTTP 断言；全量 `pytest -q tests` 144 项通过。
+- 新增 `e2e/web_repair_graph_smoke.py`：HTTP 真实端到端（诊断 + 授权修复各跑一次真实 Core），10/10 检查通过，任务 `og_20261226T080619Z` 记录 `final_status=REPAIR_VERIFIED`、5 条图 span、8 条图事件、`repairs/round_1/patch_review.json`（`deterministic-policy-v1` approved）、`graph_checkpoints.sqlite`。同一轮脚本复验 `fixtures/repairs/S01_M012_repaired_candidate.py` 仍通过门禁（`gate_ok=True`、`review_approved=True`）。
+- 未完成边界：`diagnose` 主流程仍是既有线性状态机（只有授权修复走图）；RAG/长期记忆、异步 Job/SSE、真实 LLM 动态补丁与批量模型 Eval 未实现，离线 fake/回放仍是默认证据层。
 
 ## 2. 已验证基线与 M1 结果
 

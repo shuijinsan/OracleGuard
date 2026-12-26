@@ -49,7 +49,11 @@ oracleguard-eval --root .
 
 任务详情 API `/api/runs/<task_id>` 返回 `trajectory` 字段；专业证据区展示图节点、工具 Span、模型 Span、Token、修复轮次、候选哈希、门禁/Reviewer/授权和复验结果。
 
-通过 LangGraph 修复节点产生的新一轮修复会显示持久化的确定性 Reviewer 结果；旧修复轮没有 `patch_review.json` 时显示“未记录”，不回填虚构审查通过记录。现有 Web 授权按钮仍直接调用修复服务，尚未切换到图运行时，因此从旧 Web 入口产生的轮次仍可能没有图节点 Trace。
+通过 LangGraph 修复节点产生的新一轮修复会显示持久化的确定性 Reviewer 结果；旧修复轮没有 `patch_review.json` 时显示“未记录”，不回填虚构审查通过记录。
+
+Web 授权修复入口（`POST /api/tasks/<task_id>/repair`）已切换到图运行时：请求先经补丁门禁与确定性 Reviewer，再在任务目录内 `graph_checkpoints.sqlite` 上 `invoke()` 或 `resume(APPROVED)`，因此新入口产生的轮次一定带有图节点 span、图事件和 Reviewer 留痕。HTTP 响应新增 `graph` 块（`final_status`、`repair_applied`、`repair_round`、`staged_repair_file`、`checkpoint`、`trace`）。以下两类请求会被拒绝且不产生修复目录：候选未过门禁/Reviewer；checkpoint 已有待审批候选但哈希不一致，或任务已进入硬终态。
+
+真实端到端证据：`e2e/web_repair_graph_smoke.py` 用 HTTP 跑一次诊断和一次授权修复（各启动一次真实 Core 子进程），10/10 检查覆盖状态、Lost 清空、`graph.final_status`、5 条图 span、图事件、`patch_review.json` 与 `graph_checkpoints.sqlite`；本轮真实任务 `og_20261226T080619Z`。
 
 ## 边界
 

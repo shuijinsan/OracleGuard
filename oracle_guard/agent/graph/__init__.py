@@ -15,6 +15,10 @@ from .builder import GraphDeps, build_agent_graph, run_graph
 from .patch_nodes import generate_patch_node, review_patch_node
 from .repair_nodes import apply_authorized_repair_node, reverify_node
 from .runtime import TaskGraphRuntime, create_task_graph_runtime
+from .web_repair import (
+    build_authorized_repair_state,
+    run_authorized_repair_via_graph,
+)
 from .tool_nodes import run_preflight_node
 
 __all__ = [
@@ -25,6 +29,8 @@ __all__ = [
     "GraphDeps",
     "TaskGraphRuntime",
     "create_task_graph_runtime",
+    "build_authorized_repair_state",
+    "run_authorized_repair_via_graph",
     "GraphNode",
     "GraphStatus",
     "AgentGraphState",

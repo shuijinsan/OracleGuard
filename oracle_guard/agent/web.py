@@ -20,6 +20,7 @@ from .agent_service import run_diagnosis
 from .contracts import ExecutionBudget, TaskStatus
 from .diagnosis_agent import ProviderConfigurationError
 from .evaluation import build_task_trajectory
+from .graph.web_repair import run_authorized_repair_via_graph
 from .guard_tools import AgentToolError, resolve_within
 from .matrix_service import get_matrix_evidence, task_matrices
 from .repair_service import apply_authorized_repair
@@ -303,16 +304,16 @@ def repair(repo: Path, task_id: str, body: dict[str, Any]) -> dict[str, Any]:
     if not authorized_by:
         raise HttpError(400, "authorized_by is required")
     repaired_file = str(body.get("repaired_file") or DEFAULT_REPAIRED_FILE)
-    result = apply_authorized_repair(
+    result = run_authorized_repair_via_graph(
         repo_root=repo,
         task_dir=task_dir,
         repaired_file=repaired_file,
         authorized_by=authorized_by,
         authorization_note=str(body.get("authorization_note") or ""),
-        authorize=True,
         timeout_s=int(body.get("timeout_s") or 300),
+        services={"apply_authorized_repair": apply_authorized_repair},
     )
-    return result.model_dump(mode="json")
+    return result
 
 
 def make_handler(repo: Path):

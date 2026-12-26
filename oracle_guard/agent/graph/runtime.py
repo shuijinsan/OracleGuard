@@ -62,6 +62,7 @@ def create_task_graph_runtime(
     checkpointer: Any | Literal["memory"] = None,
     repair_timeout_s: int = 300,
     trace_id: str | None = None,
+    extra_services: dict[str, Any] | None = None,
 ) -> TaskGraphRuntime:
     root = Path(repo_root).resolve()
     directory = resolve_task_dir(root, task_dir)
@@ -76,15 +77,17 @@ def create_task_graph_runtime(
             pass
 
     trace = TraceRecorder(trace_id=trace_id or task_id, path=directory / "trace.jsonl")
+    services: dict[str, Any] = {
+        "repo_root": str(root),
+        "task_dir": str(directory),
+        "events_path": str(directory / "events.jsonl"),
+        "repair_timeout_s": repair_timeout_s,
+    }
+    services.update(extra_services or {})
     deps = GraphDeps(
         registry=create_default_registry(),
         trace=trace,
-        services={
-            "repo_root": str(root),
-            "task_dir": str(directory),
-            "events_path": str(directory / "events.jsonl"),
-            "repair_timeout_s": repair_timeout_s,
-        },
+        services=services,
     )
     graph = build_agent_graph(handlers=handlers, deps=deps, checkpointer=checkpointer)
     return TaskGraphRuntime(

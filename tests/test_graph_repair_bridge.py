@@ -268,6 +268,22 @@ def test_task_runtime_persists_graph_events_and_trace(tmp_path: Path):
         event["type"] == "graph_node_completed" and event["data"]["node"] == GraphNode.VERIFY
         for event in events
     )
+    # Every graph event is persisted exactly once: the supervisor runs four times
+    # (preflight, verify, finalize, end) and must not double-write its own events.
+    supervisor_routes = [event for event in events if event["type"] == "supervisor_routed"]
+    supervisor_done = [
+        event
+        for event in events
+        if event["type"] == "graph_node_completed" and event["data"]["node"] == GraphNode.SUPERVISOR
+    ]
+    assert len(supervisor_routes) == 4
+    assert len(supervisor_done) == 4
+    assert [event["data"]["next"] for event in supervisor_routes] == [
+        GraphNode.PREFLIGHT,
+        GraphNode.VERIFY,
+        GraphNode.FINALIZE,
+        "__end__",
+    ]
 
     spans = [
         json.loads(line)
