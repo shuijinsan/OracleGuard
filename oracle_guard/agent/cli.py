@@ -17,6 +17,7 @@ from .guard_tools import AgentToolError
 from .repair_service import apply_authorized_repair
 from .repair_stages import PROVIDERS as PATCH_PROVIDERS
 from .repair_stages import approve_stage, propose_stage
+from .sandbox import status_payload as sandbox_status
 from .web import serve as serve_dashboard
 
 
@@ -93,6 +94,10 @@ def build_parser() -> argparse.ArgumentParser:
     demo.add_argument("--authorization-note", default="OracleGuard Agent 一键演示授权")
     demo.add_argument("--timeout", type=int, default=300)
     demo.add_argument("--authorize-repair", action="store_true", help="authorize the built-in M012 repair")
+
+    sandbox = sub.add_parser("sandbox-check", help="report container isolation availability")
+    sandbox.add_argument("--repo", default=".", help="OracleGuard repository root")
+    sandbox.add_argument("--json", action="store_true", help="print the raw JSON status")
 
     serve = sub.add_parser("serve", help="start the local browser dashboard")
     serve.add_argument("--repo", default=".", help="OracleGuard repository root")
@@ -265,6 +270,19 @@ def _run_demo(args: argparse.Namespace, repo_root: Path) -> int:
     return 0
 
 
+def _run_sandbox(args: argparse.Namespace, repo_root: Path) -> int:
+    payload = sandbox_status()
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    elif payload["status"] == "READY":
+        print(f"容器隔离可用：{payload['runtime']} {payload.get('server_version', '')}".strip())
+        print("注意：可用不等于已验证；需实际跑一次沙箱任务才能声称隔离生效。")
+    else:
+        print(f"容器隔离不可用：{payload['reason']}")
+        print("执行器不会降级为无隔离运行；候选执行仍走本地子进程，边界见文档。")
+    return 0 if payload["status"] == "READY" else 1
+
+
 def _run_serve(args: argparse.Namespace, repo_root: Path) -> int:
     httpd = serve_dashboard(repo_root, host=args.host, port=args.port)
     url = f"http://{args.host}:{args.port}"
@@ -299,6 +317,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_demo(args, repo_root)
         if args.command == "serve":
             return _run_serve(args, repo_root)
+        if args.command == "sandbox-check":
+            return _run_sandbox(args, repo_root)
         return 2
     except ProviderConfigurationError as exc:
         print(json.dumps({"status": "CONFIG_ERROR", "error": str(exc)}, ensure_ascii=False), file=sys.stderr)

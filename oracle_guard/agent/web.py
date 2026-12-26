@@ -29,6 +29,7 @@ from .knowledge import KnowledgeStore, load_records, search as search_knowledge
 from .guard_tools import AgentToolError, resolve_within
 from .matrix_service import get_matrix_evidence, task_matrices
 from .repair_service import apply_authorized_repair
+from .sandbox import status_payload as sandbox_status
 from .repair_stages import PROVIDERS as PATCH_PROVIDERS
 from .repair_stages import approve_stage, propose_stage
 from .authorization import ApprovalError
@@ -623,6 +624,8 @@ def make_handler(repo: Path):
                     self._send_json(200, SECURITY.session_payload())
                 elif path == "/api/health":
                     self._send_json(200, {"ok": True, "service": "oracle-guard-agent"})
+                elif path == "/api/sandbox":
+                    self._send_json(200, sandbox_status())
                 elif path == "/api/terminology":
                     self._send_json(200, terminology_payload())
                 elif path == "/api/runs":

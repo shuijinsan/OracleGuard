@@ -14,6 +14,7 @@
 
 ### Added
 
+- `agent/sandbox.py`：容器隔离执行器（只读代码快照、非 root、`--network none`、CPU/内存/PID 限制、超时后删容器清进程树），挂载前剔除 `.env`/`.git`/`.venv`/`agent_runs`；无运行时**不降级**，`probe()` 如实报 `UNAVAILABLE`。`sandbox-check` 子命令与 `GET /api/sandbox` 暴露真实可用性。
 - `agent/authorization.py`：绑定 task/round/candidate SHA-256/验收契约摘要/有效期的审批令牌，14 个稳定错误码；文档写明「篡改可检测，非密码学签名」。
 - `agent/execution_gate.py`：Web、CLI、Python API 与 LangGraph 共用的唯一执行门禁（预算、路径、磁盘字节哈希、令牌、作用域）。
 - `agent/quality.py`：修复质量独立口径（恢复率、新增能力保留率、二次退化、最终检出率），不改 Core 判定。
@@ -26,7 +27,7 @@
 
 ### Notes
 
-- 全量 `pytest -q tests` **224 passed**。
+- 全量 `pytest -q tests` **231 passed**。
 - 真实 Core 证据：`og_20261226T101859Z`（Python 两阶段）、`og_20261226T102443Z`（CLI 两阶段）、`og_20261226T102735Z`（HTTP 闭环），均从 `REGRESSION`/`lost=[M012]` 走到 `REPAIR_VERIFIED`、质量 `RECOVERED`（恢复率与新增能力保留率均 1.0）。
 - 真实模型（DeepSeek）两阶段链路本轮未重跑；`scripted` 输出一律标 `source=scripted-fixture`，不作为模型能力证据。
 - `pyproject.toml` 版本对齐到 `3.5.0rc1` 之后的 `3.5.0rc2`。
