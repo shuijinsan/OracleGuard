@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OracleGuard · AI 编程质量验收台（公开展示页）</title>
+<style>
+  :root{
+    --ink:#101828;--muted:#475467;--line:#e4e7ec;--bg:#f7f8fb;--card:#ffffff;
+    --brand:#1d4ed8;--ok:#067647;--okbg:#ecfdf3;--warn:#b54708;--warnbg:#fffaeb;--bad:#b42318;--badbg:#fef3f2;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 64px}
+  header.hero{background:linear-gradient(135deg,#0f172a,#1e3a8a 70%);color:#fff;border-radius:18px;padding:34px 30px}
+  header.hero h1{margin:0 0 10px;font-size:30px;line-height:1.3}
+  header.hero p{margin:0;color:#dbe4ff;max-width:760px}
+  .badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .badge{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 12px;font-size:13px}
+  h2{font-size:20px;margin:34px 0 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+  .metric{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+  .metric .k{color:var(--muted);font-size:13px}
+  .metric .v{font-size:26px;font-weight:800;margin-top:4px}
+  .metric .note{color:var(--muted);font-size:12px;margin-top:6px}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:#f9fafb;font-weight:700}
+  tr:last-child td{border-bottom:none}
+  .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+  .pill.ok{background:var(--okbg);color:var(--ok)}
+  .pill.warn{background:var(--warnbg);color:var(--warn)}
+  .pill.bad{background:var(--badbg);color:var(--bad)}
+  figure{margin:0}
+  figure img{width:100%;border:1px solid var(--line);border-radius:12px;display:block;background:#fff}
+  figcaption{color:var(--muted);font-size:13px;margin-top:8px}
+  ul{margin:8px 0 0;padding-left:20px;color:var(--muted)}
+  code{background:#f2f4f7;border-radius:5px;padding:1px 5px;font-size:13px}
+  a{color:var(--brand)}
+  .muted{color:var(--muted)}
+  footer{margin-top:36px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <h1>AI 写完代码，怎么确认原有测试还能抓到 Bug？</h1>
+    <p>OracleGuard 用变异测试衡量“检出能力是否被保留”：同一份验收契约下，AI 改完代码后原本能抓到的错误有没有丢。丢了就是 <strong>Lost</strong>，必须单独成项并优先处理；新增检出记 <strong>Gained</strong>，不拿来抵消丢失。</p>
+    <div class="badges">
+      <span class="badge">确定性变异 Core</span>
+      <span class="badge">LangGraph Supervisor</span>
+      <span class="badge">人工授权修复 + 复验</span>
+      <span class="badge">只读 MCP Server</span>
+      <span class="badge">本地 Web 工作台</span>
+      <span class="badge">172 项测试通过</span>
+    </div>
+  </header>
+
+  <h2>固定事实（可复核）</h2>
+  <div class="grid">
+    <div class="metric"><div class="k">S01 有效变异样本</div><div class="v">11</div><div class="note">Manifest <code>S01_natural_list.json</code></div></div>
+    <div class="metric"><div class="k">修改前检出 T0</div><div class="v">63.6%</div><div class="note">7 / 11</div></div>
+    <div class="metric"><div class="k">修改后检出 T1（修复前）</div><div class="v">90.9%</div><div class="note">10 / 11，Lost = M012</div></div>
+    <div class="metric"><div class="k">授权修复后 T1</div><div class="v">100%</div><div class="note">Lost 清空，Gained = M006–M009</div></div>
+  </div>
+  <p class="muted">说明：这是单个冻结样本集上的结果，用于演示判定链路与证据要求，不代表通用质量水平。</p>
+
+  <h2>Agent 工程质量门禁</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>门禁</th><th>当前结果</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td>Supervisor 路由用例</td><td><span class="pill ok">15 / 15</span></td><td>给定任务状态，状态图是否选到正确节点</td></tr>
+        <tr><td>轨迹策略用例</td><td><span class="pill ok">6 / 6</span></td><td>未授权不得应用补丁、Reviewer 未通过不得修复等硬约束</td></tr>
+        <tr><td>工具安全</td><td><span class="pill ok">通过</span></td><td>写工具必须经过审批门禁，禁止任意 shell</td></tr>
+        <tr><td>单元与集成测试</td><td><span class="pill ok">172 项通过</span></td><td><code>pytest -q tests</code></td></tr>
+        <tr><td>浏览器端到端</td><td><span class="pill ok">10/10、8/8、7/7</span></td><td>真实 Edge headless 驱动真实本地服务与真实 Core 子进程</td></tr>
+        <tr><td>真实模型批量 Eval</td><td><span class="pill warn">未执行</span></td><td>需 API Key 与成本预算，当前证据层为离线确定性评测</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>关键界面</h2>
+  <div class="card">
+    <figure>
+      <img src="agent/screenshots/01-home-desktop.png" alt="OracleGuard 首页" loading="lazy" />
+      <figcaption>首页：问题、证据链与入口，非技术读者先看结论。</figcaption>
+    </figure>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <figure>
+      <img src="agent/screenshots/05-repair-verified.png" alt="授权修复复验通过" loading="lazy" />
+      <figcaption>授权修复后同范围复验：时间线、指标对比、样本矩阵与修复轮记录。</figcaption>
+    </figure>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <figure>
+      <img src="agent/screenshots/14-jobs-panel.png" alt="后台任务面板" loading="lazy" />
+      <figcaption>后台任务：长验收不阻塞页面，SSE 实时事件，失败/中断任务可续跑。</figcaption>
+    </figure>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <figure>
+      <img src="agent/screenshots/15-eval-workbench.png" alt="Agent 评测工作台" loading="lazy" />
+      <figcaption>评测工作台：一键运行离线评测集，逐条展示期望与实际。</figcaption>
+    </figure>
+  </div>
+
+  <h2>明确不做与做不到</h2>
+  <div class="card">
+    <ul>
+      <li>本页是<strong>静态展示页</strong>；可执行服务只绑定 <code>127.0.0.1</code>，不做公网在线调用。</li>
+      <li>未接入付费模型，真实 LLM 批量 Eval 未执行；离线评测不代表模型通过率或线上效果。</li>
+      <li>Docker/Compose、Redis/Celery、A2A 与分布式部署按 ADR-011 后置，不以未验证脚手架充数。</li>
+      <li>未伪造用户访谈、上线、增长、客户合同或安全奖励等任何外部数据。</li>
+    </ul>
+  </div>
+
+  <footer>
+    仓库：<a href="https://github.com/shuijinsan/OracleGuard">github.com/shuijinsan/OracleGuard</a> ·
+    分支 <code>main</code> / <code>agent-mvp</code> ·
+    文档：<a href="https://github.com/shuijinsan/OracleGuard/blob/main/PROJECT_STATE.md">PROJECT_STATE</a>、
+    <a href="https://github.com/shuijinsan/OracleGuard/blob/main/docs/agent/AGENT_EVAL.md">AGENT_EVAL</a>、
+    <a href="https://github.com/shuijinsan/OracleGuard/blob/main/ARCHITECTURE_DECISIONS.md">ADR</a>
+  </footer>
+</div>
+</body>
+</html>
