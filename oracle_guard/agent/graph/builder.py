@@ -9,13 +9,17 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Literal
 
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
+from ..storage import append_event
 from ..tools import ToolRegistry
 from ..tracing import TraceRecorder
+from .patch_nodes import generate_patch_node, review_patch_node
+from .repair_nodes import apply_authorized_repair_node, reverify_node
 from .state import (
     APPROVAL_PENDING,
     AgentGraphState,
@@ -115,7 +119,11 @@ def finalize_node(state: AgentGraphState, deps: GraphDeps) -> dict[str, Any]:
 
 
 DEFAULT_HANDLERS: dict[str, NodeHandler] = {
+    GraphNode.GENERATE_PATCH: generate_patch_node,
+    GraphNode.REVIEW_PATCH: review_patch_node,
     GraphNode.REQUEST_APPROVAL: request_approval_node,
+    GraphNode.APPLY_REPAIR: apply_authorized_repair_node,
+    GraphNode.REVERIFY: reverify_node,
     GraphNode.HUMAN_REQUIRED: human_required_node,
     GraphNode.FINALIZE: finalize_node,
 }
@@ -132,6 +140,24 @@ WORKER_NODES = [
     GraphNode.HUMAN_REQUIRED,
     GraphNode.FINALIZE,
 ]
+
+
+def _persist_events(deps: GraphDeps, events: list[dict[str, Any]]) -> None:
+    """Best-effort append graph events to an existing Agent task events.jsonl."""
+    services = getattr(deps, "services", None) or {}
+    sink = services.get("event_sink")
+    events_path = services.get("events_path")
+    for event in events:
+        if not isinstance(event, dict) or not event.get("type"):
+            continue
+        try:
+            if callable(sink):
+                sink(event)
+            if events_path:
+                payload = {key: value for key, value in event.items() if key != "type"}
+                append_event(Path(str(events_path)), str(event["type"]), payload)
+        except Exception:  # noqa: BLE001 - observability must not replay a write/repair node
+            continue
 
 
 def _wrap_node(name: str, handler: NodeHandler, deps: GraphDeps) -> Callable[[AgentGraphState], dict[str, Any]]:
@@ -153,7 +179,10 @@ def _wrap_node(name: str, handler: NodeHandler, deps: GraphDeps) -> Callable[[Ag
             update = dict(handler(state, deps) or {})
             update.setdefault("current_step", name)
             update["visited"] = [name]
-            update["events"] = [{"type": "graph_node_completed", "node": name}]
+            node_events = list(update.get("events") or [])
+            node_events.append({"type": "graph_node_completed", "node": name})
+            update["events"] = node_events
+            _persist_events(deps, node_events)
             if deps.trace is not None and trace_ctx is not None:
                 trace_ctx["_perf_started"] = started_perf
                 deps.trace.finish_span(trace_ctx, output_data=update)
@@ -171,6 +200,7 @@ def _wrap_node(name: str, handler: NodeHandler, deps: GraphDeps) -> Callable[[Ag
                 "events": [{"type": "graph_node_failed", "node": name, "error_type": error["type"]}],
                 "errors": [error],
             }
+            _persist_events(deps, update["events"])
             if deps.trace is not None and trace_ctx is not None:
                 trace_ctx["_perf_started"] = started_perf
                 deps.trace.finish_span(trace_ctx, output_data=update, error=exc)
@@ -179,14 +209,16 @@ def _wrap_node(name: str, handler: NodeHandler, deps: GraphDeps) -> Callable[[Ag
     return wrapped
 
 
-def _supervisor_node(state: AgentGraphState) -> dict[str, Any]:
+def _supervisor_node(state: AgentGraphState, deps: GraphDeps) -> dict[str, Any]:
     next_node = route_supervisor(state)
-    return {
+    update = {
         "active_agent": GraphNode.SUPERVISOR,
         "current_step": next_node,
         "visited": [GraphNode.SUPERVISOR],
         "events": [{"type": "supervisor_routed", "next": next_node}],
     }
+    _persist_events(deps, update["events"])
+    return update
 
 
 def build_agent_graph(
@@ -205,7 +237,7 @@ def build_agent_graph(
     merged_handlers.update(handlers or {})
 
     builder = StateGraph(AgentGraphState)
-    builder.add_node(GraphNode.SUPERVISOR, _supervisor_node)
+    builder.add_node(GraphNode.SUPERVISOR, _wrap_node(GraphNode.SUPERVISOR, _supervisor_node, deps))
 
     for name in WORKER_NODES:
         handler = merged_handlers.get(name) or _unavailable_node(name)

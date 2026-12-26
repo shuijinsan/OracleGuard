@@ -105,11 +105,15 @@ def _rounds(task_dir: Path) -> list[dict[str, Any]]:
     for directory in sorted(repair_root.glob("round_*")):
         result_path = directory / "repair_result.json"
         authorization_path = directory / "authorization.json"
+        review_path = directory / "patch_review.json"
+        candidate_audit_path = directory / "patch_candidate.json"
         items.append(
             {
                 "round": directory.name.replace("round_", ""),
                 "result": _read_json(result_path) if result_path.is_file() else None,
                 "authorization": _read_json(authorization_path) if authorization_path.is_file() else None,
+                "review": _read_json(review_path) if review_path.is_file() else None,
+                "candidate_audit": _read_json(candidate_audit_path) if candidate_audit_path.is_file() else None,
                 "summary": _read_text(directory / "repair_summary.md"),
                 "diff": _read_text(directory / "repair.diff"),
                 "logs": {

@@ -59,6 +59,8 @@ START
 
 人工授权节点不得由模型自动批准；进程重启后未绑定当前补丁哈希和文件哈希的授权无效。
 
+**落地说明（2026-12-26）**：`graph/repair_nodes.py` 已把授权后的 `apply_repair` 节点适配到既有 `repair_service.apply_authorized_repair`，由修复服务继续承担轮次锁、派生 Manifest、Core 复验和修复结果落盘；`graph/runtime.py` 将节点事件与 Trace span 写入任务目录。Web 旧修复 API 尚未切换到该运行时，因此不能把当前状态表述为全入口图编排完成。
+
 ## ADR-004：先建统一工具层，再扩展 MCP
 
 **决策**：所有 Core、文件、Git、补丁、报告和记忆能力先收敛为带名称、输入/输出 Schema、权限级别、超时、重试、写标记和错误类型的工具定义。MCP Server 只是该工具层的标准协议出口。
@@ -74,6 +76,8 @@ START
 **决策**：Repair Agent 输出结构化补丁候选（目标文件、unified diff、修复目标、预期行为、证据引用、影响范围、风险）。程序依次执行 JSON/Schema 校验、diff 解析、路径白名单、原始文件哈希、语法检查和 Reviewer 语义审查；通过后才生成授权预览。授权后在独立工作区或受控副本应用，并沿用原 Manifest/T0/变异集/expected IDs 复验。
 
 **P0 范围**：优先修复测试代码；业务代码修改必须显式标记为更高风险并单独授权。内置 S01 人工候选保留为离线确定性回归基线，不被 LLM 生成路径替换。
+
+**审计落地（2026-12-26）**：图修复应用前校验候选 UTF-8 字节 SHA-256、人工授权状态和确定性 Reviewer 结果；修复服务完成后，轮次目录额外保存 `patch_candidate.json` 与 `patch_review.json`。历史修复轮没有结构化 Review 文件时，轨迹视图显示“未记录”，不回填虚构通过结论。
 
 ## ADR-006：离线 Fake Model 与真实模型调用分离
 

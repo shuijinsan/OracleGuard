@@ -103,6 +103,8 @@ class AgentGraphState(TypedDict, total=False):
     authorized_by: str | None
     authorization_note: str | None
     repair_applied: bool
+    repair_result: dict[str, Any] | None
+    staged_repair_file: str | None
     reverification_result: dict[str, Any] | None
     repair_round: int
 
@@ -164,6 +166,8 @@ def create_initial_state(
         authorized_by=None,
         authorization_note=None,
         repair_applied=False,
+        repair_result=None,
+        staged_repair_file=None,
         reverification_result=None,
         repair_round=0,
         token_usage=ModelUsage().model_dump(),

@@ -126,6 +126,8 @@ def _repair_rounds_from_disk(task_dir: Path) -> list[dict[str, Any]]:
                 "round": directory.name.replace("round_", ""),
                 "result": _read_optional_json(directory / "repair_result.json"),
                 "authorization": _read_optional_json(directory / "authorization.json"),
+                "review": _read_optional_json(directory / "patch_review.json"),
+                "candidate_audit": _read_optional_json(directory / "patch_candidate.json"),
                 "diff": (directory / "repair.diff").read_text(encoding="utf-8")
                 if (directory / "repair.diff").is_file()
                 else "",
@@ -136,8 +138,9 @@ def _repair_rounds_from_disk(task_dir: Path) -> list[dict[str, Any]]:
 
 def _repair_audit(
     task_dir: Path, rounds: list[dict[str, Any]] | None
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     patches: list[dict[str, Any]] = []
+    reviews: list[dict[str, Any]] = []
     approvals: list[dict[str, Any]] = []
     applications: list[dict[str, Any]] = []
 
@@ -147,8 +150,28 @@ def _repair_audit(
     for item in rounds:
         result = item.get("result") if isinstance(item.get("result"), dict) else {}
         authorization = item.get("authorization") if isinstance(item.get("authorization"), dict) else {}
+        review = item.get("review") if isinstance(item.get("review"), dict) else {}
+        candidate_audit = item.get("candidate_audit") if isinstance(item.get("candidate_audit"), dict) else {}
         round_name = str(item.get("round") or result.get("round") or "")
-        candidate_sha = authorization.get("candidate_sha256") or result.get("candidate_sha256")
+        candidate_sha = (
+            authorization.get("candidate_sha256")
+            or result.get("candidate_sha256")
+            or candidate_audit.get("candidate_sha256")
+        )
+        if review:
+            error_count = sum(
+                1 for finding in review.get("findings", []) if isinstance(finding, dict) and finding.get("severity") == "error"
+            )
+            reviews.append(
+                {
+                    "round": round_name,
+                    "reviewer": review.get("reviewer"),
+                    "approved": review.get("approved") is True,
+                    "summary": review.get("summary", ""),
+                    "error_count": error_count,
+                    "candidate_sha256": candidate_sha,
+                }
+            )
         if item.get("diff") or result.get("candidate_path"):
             patches.append(
                 {
@@ -156,7 +179,8 @@ def _repair_audit(
                     "candidate_sha256": candidate_sha,
                     "has_diff": bool(item.get("diff")),
                     "candidate_path": result.get("candidate_path"),
-                    "validation_ok": True,
+                    "validation_ok": review.get("approved") is True if review else None,
+                    "review_available": bool(review),
                     "source": "authorized_repair_service",
                 }
             )
@@ -180,7 +204,7 @@ def _repair_audit(
                     "lost": result.get("lost") or [],
                 }
             )
-    return patches, approvals, applications
+    return patches, reviews, approvals, applications
 
 
 def build_task_trajectory(
@@ -202,7 +226,7 @@ def build_task_trajectory(
 
     events = normalize_events(read_jsonl(directory / "events.jsonl"))
     spans = _spans_from_trace(directory)
-    patches, approvals, applications = _repair_audit(directory, rounds)
+    patches, reviews, approvals, applications = _repair_audit(directory, rounds)
 
     graph_nodes: list[dict[str, Any]] = []
     for event in events:
@@ -230,7 +254,7 @@ def build_task_trajectory(
         "model_calls": model_calls,
         "node_spans": node_spans,
         "patches": patches,
-        "reviews": [],
+        "reviews": reviews,
         "approvals": approvals,
         "repair_applications": applications,
         "repair_rounds": task_data.get("repair_round", len(applications)),

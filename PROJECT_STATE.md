@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-26 A007 离线 Agent Eval 与轨迹视图骨架
-> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval 与基础轨迹面板；全量 136 项测试通过；生产图修复桥接、真实模型 Eval 与浏览器轨迹验收待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
+> 最后更新：2026-12-26 A005/A007 生产修复桥接与图 Trace 落盘增量
+> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、基础轨迹面板，以及授权图节点到既有修复/复验服务的桥接；全量 141 项测试通过；Web 修复入口切换到图运行时、真实模型 Eval 与浏览器轨迹验收待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
 > 分支：`agent-mvp`
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -84,6 +84,15 @@
 - 新增 `tests/test_agent_evaluation.py` 4 项测试；全量 `pytest -q tests` 通过（72+64 个测试点），`pip check` 无冲突，Dashboard 脚本通过 Node 语法检查。
 - 未完成边界：Web 生产任务尚未接入 LangGraph 图运行和 `TraceRecorder` 落盘；A005 结构化 Reviewer 也未桥接到既有 `apply_authorized_repair`，因此历史修复轮的 Reviewer 列只显示旧修复服务留痕，不虚构审查通过记录。本轮未调用付费模型。
 - 远程同步：经本人“都授权，你可以继续”的明确指示，`agent-mvp` 分支已于本轮首次推送到 `origin`（提交范围至 `9a9b63a`）；未创建 GitHub Release、未合并 `main`、未公网部署。
+
+## 1.13 图修复服务桥接与任务 Trace 落盘（2026-12-26）
+
+- 新增 `agent/graph/repair_nodes.py`：仅在 `APPROVED`、授权人非空、Reviewer 通过且候选 SHA-256 一致时，将图内完整候选文本以 UTF-8 字节物化到任务目录，再调用既有 `apply_authorized_repair`。
+- 修复服务继续负责轮次预算、Manifest/T1 范围、diff、授权文件、派生 Manifest、Core 子进程和修复结果；图节点把 `RepairResult` 映射为 `reverification_result`，并按 `REPAIR_VERIFIED`、预算耗尽、失败、需人工和可重试回归进行确定性路由。
+- 每个修复轮额外写入 `patch_candidate.json` 与 `patch_review.json`；轨迹聚合和 Web run detail 读取结构化 Reviewer，不再把无 Review 证据的旧轮次显示为“门禁通过”。
+- 新增 `agent/graph/runtime.py` 任务级运行时：绑定 `agent_runs/<task_id>/`，创建 `trace.jsonl` TraceRecorder、默认工具 Registry，并把 supervisor/node 事件追加到既有 `events.jsonl`；提供 checkpoint 恢复入口。
+- 新增 `tests/test_graph_repair_bridge.py` 5 项测试，覆盖未授权零调用、哈希不匹配零调用、图路由到修复服务、真实修复服务/fake Core 审计落盘、任务运行时事件与 trace 落盘；同步扩展轨迹聚合测试。全量 `pytest -q tests` 通过（72+69 个测试点），离线 Eval CLI 仍为 15/15 路由、6/6 轨迹策略、10 工具安全检查 PASS，Dashboard 内嵌 JS 通过 Node 语法检查。
+- 未完成边界：现有 Web 授权修复按钮仍直接调用 `apply_authorized_repair`，尚未改为 `create_task_graph_runtime(...).resume(...)`；跨 HTTP 请求的 SQLite checkpoint 生命周期、A008 异步 Job/SSE 和真实 LLM 补丁批量 Eval 未实现。本轮测试通过 monkeypatch 替换 Core 子进程，未启动新的 40–60 秒真实变异验收。
 
 ## 2. 已验证基线与 M1 结果
 

@@ -91,6 +91,10 @@ def test_build_task_trajectory_reads_events_spans_and_repair_audit(tmp_path: Pat
         encoding="utf-8",
     )
     (repair_dir / "repair.diff").write_text("diff", encoding="utf-8")
+    (repair_dir / "patch_review.json").write_text(
+        json.dumps({"reviewer": "deterministic-policy-v1", "approved": True, "summary": "ok"}),
+        encoding="utf-8",
+    )
 
     trajectory = build_task_trajectory(task_dir)
 
@@ -99,7 +103,9 @@ def test_build_task_trajectory_reads_events_spans_and_repair_audit(tmp_path: Pat
     assert trajectory["tool_calls"][0]["name"] == "tool:check_manifest"
     assert trajectory["token_usage"]["total_tokens"] == 1234
     assert trajectory["approvals"][0]["authorized_by"] == "local-user"
+    assert trajectory["reviews"][0]["approved"] is True
     assert trajectory["patches"][0]["has_diff"] is True
+    assert trajectory["patches"][0]["validation_ok"] is True
     assert trajectory["repair_applications"][0]["lost"] == []
 
 

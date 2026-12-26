@@ -13,6 +13,8 @@ from .state import (
 )
 from .builder import GraphDeps, build_agent_graph, run_graph
 from .patch_nodes import generate_patch_node, review_patch_node
+from .repair_nodes import apply_authorized_repair_node, reverify_node
+from .runtime import TaskGraphRuntime, create_task_graph_runtime
 from .tool_nodes import run_preflight_node
 
 __all__ = [
@@ -21,6 +23,8 @@ __all__ = [
     "APPROVAL_PENDING",
     "APPROVAL_REJECTED",
     "GraphDeps",
+    "TaskGraphRuntime",
+    "create_task_graph_runtime",
     "GraphNode",
     "GraphStatus",
     "AgentGraphState",
@@ -28,6 +32,8 @@ __all__ = [
     "create_initial_state",
     "generate_patch_node",
     "review_patch_node",
+    "apply_authorized_repair_node",
+    "reverify_node",
     "route_supervisor",
     "run_graph",
     "run_preflight_node",

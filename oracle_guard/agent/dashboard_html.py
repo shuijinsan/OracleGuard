@@ -621,9 +621,14 @@ function trajectoryHtml(d){
  const shortSha=v=>v?String(v).slice(0,10):"—";
  const nodes=(x.graph_nodes||[]).map(n=>`<span class="pill blue">${esc(n.node||"")}</span>`).join(" → ");
  const tools=(x.tool_calls||[]).slice(-20).map(s=>`<tr><td class="mono">${esc(s.name||"")}</td><td>${esc(s.status||"")}</td><td>${esc(s.duration_ms==null?"—":s.duration_ms+" ms")}</td><td>${esc(s.error_type||"")}</td></tr>`).join("");
- const repairs=(x.patches||[]).map((p,i)=>{
-  const a=(x.approvals||[])[i]||{};const r=(x.repair_applications||[])[i]||{};
-  return `<tr><td>${esc(p.round||"")}</td><td class="mono">${esc(shortSha(p.candidate_sha256))}</td><td>${p.validation_ok?"门禁通过":"未记录"}</td><td>旧修复服务留痕</td><td>${esc(a.authorized_by||"未授权")}</td><td>${esc(r.core_decision||r.status||"—")}</td></tr>`;
+ const byRound=arr=>Object.fromEntries((arr||[]).map(v=>[String(v.round??""),v]));
+ const reviewByRound=byRound(x.reviews),approvalByRound=byRound(x.approvals),applyByRound=byRound(x.repair_applications);
+ const repairs=(x.patches||[]).map(p=>{
+  const key=String(p.round??"");
+  const a=approvalByRound[key]||{};const rv=reviewByRound[key]||{};const r=applyByRound[key]||{};
+  const gate=p.validation_ok===true?"门禁通过":(p.validation_ok===false?"门禁未通过":"未记录");
+  const reviewer=rv.reviewer?`${esc(rv.reviewer)} · ${rv.approved?"通过":"未通过"}`:"未记录";
+  return `<tr><td>${esc(p.round||"")}</td><td class="mono">${esc(shortSha(p.candidate_sha256))}</td><td>${gate}</td><td>${reviewer}</td><td>${esc(a.authorized_by||"未授权")}</td><td>${esc(r.core_decision||r.status||"—")}</td></tr>`;
  }).join("");
  const u=x.token_usage||{};
  return `<details class="disclosure" open><summary>Agent 轨迹：图节点、工具、补丁、审查与 Token</summary>
