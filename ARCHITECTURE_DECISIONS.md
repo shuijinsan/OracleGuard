@@ -103,6 +103,6 @@ START
 
 ## 待验证与授权
 
-- 安装并锁定 `langgraph`、`langgraph-checkpoint-sqlite`、`mcp` 的兼容版本。
+- 已安装并验证 `langgraph==1.3.6`、`langgraph-checkpoint-sqlite==3.2.0`，已写入 `pyproject.toml`，`pip check` 无冲突；`mcp` 兼容版本待 A006 安装验证。
 - 真实 LLM 动态补丁与多 Agent 调用需要 API Key 和付费调用授权。
 - 引入 Docker、Redis/Celery、公网部署、push/release 分别单独确认。

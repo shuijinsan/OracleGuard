@@ -100,7 +100,7 @@
 | A001 | P0 | 能力审计与基线 | DONE | `AGENT_CAPABILITY_AUDIT.md`：30 项能力状态、代码位置、缺口和验收门；105 项测试通过，Core self-check `VERIFIED` |
 | A002 | P0 | 目标架构与依赖决策 | DONE | `ARCHITECTURE_DECISIONS.md`：确定性 Core、绞杀者迁移、LangGraph 候选版本、工具层、授权补丁、离线模型优先 |
 | A003 | P0 | 统一 Tool Registry 与 Trace 骨架 | DONE | 新增 `agent/tools/`、`agent/tracing/`，包装仓库检查、Manifest 校验、预检、验收、任务状态、矩阵证据和报告工具；Pydantic 参数校验、写工具审批门禁、JSONL trace 与密钥脱敏；新增 10 项测试，全量 115 项通过 |
-| A004 | P0 | LangGraph Supervisor 状态图 | TODO | 新增 `agent/graph/` 与 `AgentGraphState`，覆盖预检、验收、诊断、修复、审查、授权、复验、预算和证据不足路由 |
+| A004 | P0 | LangGraph Supervisor 状态图 | DONE | 安装并验证 `langgraph==1.3.6`、`langgraph-checkpoint-sqlite==3.2.0`；新增 `agent/graph/`、`AgentGraphState`、Supervisor 条件路由、审批中断/恢复、预算/证据不足分支、节点 trace、内存与 SQLite checkpoint；新增 7 项测试，全量 122 项通过。Core/修复服务的完整生产节点适配与动态补丁在 A005 继续 |
 | A005 | P0 | Repair/Reviewer 与动态补丁 | TODO | 结构化补丁生成、diff/哈希/范围/语法门禁、Reviewer 语义审查；离线 fake 模型先行，真实模型调用待授权 |
 | A006 | P0 | MCP Server 与真实 Client 验证 | TODO | `mcp_server/` 暴露只读工具、Resources/Prompts 和配置示例；写操作继续人工授权 |
 | A007 | P0 | 基础 Agent Eval 与网页轨迹 | TODO | `evaluation/` 任务集、工具/路由/结果指标；专业视图展示图节点、工具、补丁、审查和 Token |

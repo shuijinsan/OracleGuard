@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-26 A003 统一工具层与 Trace 骨架
-> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化进入 P0：能力审计、架构决策、统一 Tool Registry/Trace 骨架已落盘；全量 115 项测试通过；LangGraph/MCP 等新依赖尚未安装，真实模型动态补丁待授权；未 push/Release/公网部署**
+> 最后更新：2026-12-26 A004 LangGraph Supervisor 状态图骨架
+> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化进入 P0：能力审计、架构决策、统一工具层/Trace、LangGraph 状态路由与 checkpoint 已落盘；全量 122 项测试通过；MCP 与真实模型动态补丁待授权/实现；未 push/Release/公网部署**
 > 分支：`agent-mvp`
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -48,6 +48,15 @@
 - 新增 `oracle_guard/agent/tracing/`：按 span 记录工具名、耗时、状态、错误类型、输入输出摘要和任务元数据，支持 JSONL 落盘及密钥类字段脱敏。
 - 新增 `tests/test_agent_tools.py` 10 项测试，覆盖 schema、未知工具、参数错误、写工具审批、trace 脱敏、无 Git 降级、Manifest 缺失/路径穿越、任务状态和预检委托；`pytest -q tests` 全量通过（72+43 个测试点）。
 - 边界：本阶段只做工具适配和审计骨架，尚未接入 LangGraph 节点、MCP Server、动态补丁写入或真实模型；`verify_acceptance` 会启动 Core 子进程，但单元测试未触发真实验收。
+
+## 1.9 LangGraph Supervisor 状态图（2026-12-26）
+
+- 经本轮继续开发确认，安装并锁定直接依赖 `langgraph==1.3.6`、`langgraph-checkpoint-sqlite==3.2.0`；`pip check` 无冲突。
+- 新增 `oracle_guard/agent/graph/`：`AgentGraphState` 覆盖任务、仓库、Manifest、计划、工具、验收证据、RAG/记忆预留、补丁、审查、授权、轮次、Token、预算、错误和报告字段。
+- Supervisor 使用确定性条件路由覆盖预检、验收、诊断、补丁生成、Reviewer、授权等待、修复应用、独立复验、预算耗尽和证据不足；审批未通过时不进入修复节点，恢复后从 checkpoint 继续。
+- 节点异常转换为 `FAILED` 状态和 trace error span；提供内存 checkpointer，并验证 SQLite checkpointer 可在新图实例中读取同一线程状态。
+- `run_preflight_node` 已通过统一 Tool Registry 接入真实 Manifest 预检边界；其余 Core 验收、诊断、动态补丁、Reviewer 和修复复验节点目前是可注入端口，测试使用确定性 fake handler，不宣称已完成真实动态补丁闭环。
+- 新增 `tests/test_agent_graph.py` 7 项测试；全量 `pytest -q tests` 通过（72+50 个测试点）。
 
 ## 2. 已验证基线与 M1 结果
 
