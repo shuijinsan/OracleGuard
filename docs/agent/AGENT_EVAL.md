@@ -78,6 +78,29 @@ Web 授权修复入口（`POST /api/tasks/<task_id>/repair`）已切换到图运
 - 页面同时显示证据边界文案：这是规则与契约层面的回归门禁，不是大模型 benchmark，也不能据此推断线上成功率。
 - 浏览器验证：`python e2e/eval_workbench_walkthrough.py`（本机 Edge headless）8/8 通过，覆盖页面打开、用例文件加载、真实运行、指标渲染、21 行用例表、零失败、截图与控制台无错误。
 
+## 真实模型链路（2026-12-26）
+
+离线评测证明的是规则与合同，不证明模型能用。本轮补了一次真实模型证据，只覆盖单任务，不是批量 benchmark。
+
+配置：`.env` 中 `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL=https://api.deepseek.com` / `DEEPSEEK_MODEL=deepseek-chat`，CLI 通过 `load_repo_dotenv(repo_root)` 加载；实际响应 `model=deepseek-flash`。
+
+| 阶段 | 命令要点 | 实测 | 结果 |
+|---|---|---|---|
+| 诊断（预算 1） | `diagnose --provider deepseek --max-model-calls 1` | `model_status=fallback`、`calls=0` | 预算内来不及“先调工具再 submit”，落回确定性解释 |
+| 诊断（预算 4） | `--max-model-calls 4 --max-tool-calls 4` | `calls=2`、`prompt 2679 / completion 740 / total 3419` | `model_status=ok`，正确指出 M012 由 KILLED→SURVIVED，gained 不能抵消 |
+| 模型补丁（失败 1） | `ModelPatchGenerator`，`max_tokens=8192` | 输出被截断 `Unterminated string` | 门禁拒绝，终态 `NEEDS_HUMAN` |
+| 模型补丁（失败 2） | 同上，`max_tokens=4096` | `evidence_refs must be a list`（模型给逗号串） | 门禁拒绝；改在解析层归一，不放宽校验 |
+| 模型补丁（成功） | 同上 | `calls=1`、`total 1628` | 门禁通过 → Reviewer `approved=true`（仅 info `CORE_REVERIFY_REQUIRED`）→ 授权恢复 → 真实 Core `REPAIR_VERIFIED` |
+
+干净单任务全链路 `og_20261226T090103Z`：真实诊断 2 次 / 3715 tokens（`t1=0.9091`、`lost=["M012"]`），真实模型补丁 1 次 / 1628 tokens，落盘 `repairs/round_1/` 9 个文件，`task.json` 状态 `REPAIR_VERIFIED`、`repair_round=1`。任务目录在 `agent_runs/`，被 `.gitignore` 忽略。
+
+口径说明：
+
+- 样本量是 1 个任务，只能说明“真实模型可以在这个受控链路里产出被门禁与 Core 接受的补丁”，不能推算成功率、平均轮次或线上效果。
+- 两次失败样本原样保留，没有为了“好看”删除或放宽门禁。
+- 只报 token：诊断 3.4–3.7k、补丁约 1.6k；`estimated_cost` 仍为 `None`，未接入价目表换算。
+- 模型生成补丁当前只有 Python 入口 `run_model_repair_via_graph`，未暴露 HTTP/CLI 路由。
+
 ## 边界
 
 本评测是离线规则与回放评测，不代表真实 LLM 通过率、offer 概率或线上效果。真实模型 Eval 需固定模型版本、Prompt、样本、温度、成本预算和人工复核标准后单独执行。

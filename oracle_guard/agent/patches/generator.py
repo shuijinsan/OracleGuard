@@ -22,6 +22,7 @@ class OfflinePatchRequest(BaseModel):
     lost_ids: list[str] = Field(default_factory=list)
     evidence: list[dict[str, Any]] = Field(default_factory=list)
     user_request: str = ""
+    target_content: str = ""
 
 
 REPAIR_JSON_CONTRACT = {
@@ -53,6 +54,11 @@ def build_repair_prompt(request: OfflinePatchRequest) -> list[dict[str, str]]:
             f"original_sha256: {request.original_sha256}",
             f"lost_ids: {', '.join(request.lost_ids)}",
             f"user_request: {request.user_request}",
+            "",
+            "Current file content (authoritative; return it complete and edited, not a diff):",
+            "<<<FILE",
+            request.target_content[:60000] or "(not provided)",
+            "FILE",
             "",
             "Evidence:",
             evidence_text[:20000],
@@ -92,6 +98,20 @@ def parse_structured_patch(response: str | dict[str, Any]) -> dict[str, Any]:
         raise ValueError(f"repair response missing fields: {missing}")
     if not isinstance(payload["candidate_text"], str) or not payload["candidate_text"].strip():
         raise ValueError("candidate_text must be a non-empty string")
-    if not isinstance(payload["evidence_refs"], list):
-        raise ValueError("evidence_refs must be a list")
+    # Models occasionally return comma-separated strings for list fields; normalize
+    # the shape here. The path/hash/evidence gates still run afterwards unchanged.
+    payload["evidence_refs"] = _as_list(payload["evidence_refs"], "evidence_refs")
+    if "impact_scope" in payload:
+        payload["impact_scope"] = _as_list(payload["impact_scope"], "impact_scope")
+    if payload.get("risk_notes") is not None and not isinstance(payload["risk_notes"], str):
+        payload["risk_notes"] = json.dumps(payload["risk_notes"], ensure_ascii=False)
     return payload
+
+
+def _as_list(value: Any, field: str) -> list[str]:
+    if isinstance(value, list):
+        return [str(item) for item in value if str(item).strip()]
+    if isinstance(value, str):
+        parts = [item.strip() for item in re.split(r"[,，;；\n]", value)]
+        return [item for item in parts if item]
+    raise ValueError(f"{field} must be a list or a separated string")

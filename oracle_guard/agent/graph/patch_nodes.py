@@ -39,6 +39,14 @@ def generate_patch_node(state: AgentGraphState, deps: Any) -> dict[str, Any]:
 
     target_path, original_sha = _t1_binding(state)
     lost_ids = _lost_ids(state)
+    target_file = Path(state["repository_path"]) / target_path
+    try:
+        target_content = target_file.read_bytes().decode("utf-8")
+    except OSError as exc:
+        return {
+            "final_status": GraphStatus.FAILED,
+            "errors": [{"type": "TargetFileUnreadable", "message": f"{target_path}: {exc}"}],
+        }
     request = OfflinePatchRequest(
         task_id=state["task_id"],
         round_no=int(state.get("repair_round", 0)) + 1,
@@ -47,6 +55,7 @@ def generate_patch_node(state: AgentGraphState, deps: Any) -> dict[str, Any]:
         lost_ids=lost_ids,
         evidence=state.get("regression_evidence") or [],
         user_request=state.get("maintenance_request") or state.get("user_goal", ""),
+        target_content=target_content,
     )
 
     try:

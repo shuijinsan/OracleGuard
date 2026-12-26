@@ -1,8 +1,8 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-26 Agent 评测工作台与 Job 续跑（1.19）
+> 最后更新：2026-12-26 真实模型诊断与真实模型动态补丁（1.20）+ 发布收口
 > 当前阶段：**Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、轨迹面板、Web 授权修复走图运行时（SQLite checkpoint）、单机异步 Job、跨任务记忆与检索对照、SSE 任务事件流、后台任务面板、Job 续跑、Agent 评测工作台；全量 172 项测试通过、HTTP+真实 Core 端到端 10/10、Job 冒烟 9/9、SSE 真实回放 20 事件通过、浏览器 E2E 10/10（后台任务含续跑）与 8/8（评测工作台）；FastAPI 迁移、Docker Compose、分布式队列与真实模型动态补丁待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
-> 分支：`agent-mvp`
+> 分支：`main`（`agent-mvp` 已快进合并）；发布：Release `v3.5.0-rc1` + GitHub Pages 静态展示页
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
 ## 1. 恢复上下文
@@ -146,6 +146,17 @@
 - **诚实边界（写进接口与页面）**：Job 续跑是“同一配置重新执行”，不恢复 Worker 内存；带 SQLite checkpoint 的图任务由 `graph/web_repair.py` 负责断点续跑，两条路径不互相冒充。评测工作台是规则与契约回归门禁，不是大模型 benchmark。
 - **验证**：新增 `tests/test_agent_web_eval.py`（6 项）与 `tests/test_agent_jobs.py` 续跑 3 项，全量 `pytest -q tests` **172 项通过**；`e2e/eval_workbench_walkthrough.py`（真实 Edge headless）8/8 通过，`e2e/jobs_panel_walkthrough.py` 扩展续跑切片后 10/10 通过（真实 Core 任务 `og_20261226T084435Z`，续跑来源 `job_30a86d9b937540a4`）。
 - **未做**：FastAPI 迁移、Dockerfile/Compose（本机无 Docker，无法验证）、任务详情页改走 SSE、记忆压缩、规模变大后的向量检索对照；A010 的 Redis/Celery、A2A、多模型路由与分布式部署按 ADR-011 后置。
+
+## 1.20 真实模型诊断与真实模型动态补丁（2026-12-26，A005 收口）
+
+- **发布收口（本轮前三项授权事项）**：`main` 从 `7e7ffb5` 快进合并到 `69b29f2` 并推送；`docs/index.html` 静态展示页（固定 S01 数据 + 门禁表 + 截图 + “不做/做不到”清单）以 `e307f4b` 推送到 `main`，GitHub Pages 源设为 `main:/docs`，构建状态 `built`，`https://shuijinsan.github.io/OracleGuard/` 返回 HTTP 200；Release `v3.5.0-rc1` 已创建（target `main`）。可执行服务未公网暴露：它只绑 `127.0.0.1`、校验 loopback Host 且会跑真实 Python 子进程，把这种服务挂到公网与现有安全设计冲突，因此公网这一项交付的是静态展示页而不是在线服务。
+- **真实模型诊断（DeepSeek，非 mock）**：`--max-model-calls 1` 时模型来不及“先调工具再 submit”，预算内未提交合法诊断，`model_status=fallback`、`calls=0`，落回确定性解释——这是重要的失败事实，不是缺陷修补。放宽到 `--max-model-calls 4 --max-tool-calls 4` 后，任务 `og_20261226T085702Z` 首次真实成功：`provider=deepseek`、`model_status=ok`、`calls=2`、`prompt 2679 / completion 740 / total 3419`，摘要正确指出 M012 由 KILLED→SURVIVED 且新增 4 个 gained 不能抵消丢失。
+- **真实模型补丁生成器（新增生产代码）**：此前 `patch_generator` 只有测试注入的 fake，生产链路是空的。新增 `oracle_guard/agent/patches/model_generator.py`（`ModelPatchGenerator` 用 `DeepSeekChatClient` 发无工具请求、记录 usage 与 `stats()`）与 `oracle_guard/agent/graph/model_repair.py`（`build_model_repair_state` 从 `task.json`+`diagnosis.json` 还原 T1 路径与哈希 → 路由 `generate_patch`；`run_model_repair_via_graph` 注入生成器与 `apply_authorized_repair`，遇 `AWAITING_REPAIR_AUTHORIZATION` 以显式授权恢复 → 真实 Core 复验）。同时补齐：`DeepSeekChatClient.complete(messages, tools=None)` 支持无工具调用与 `max_tokens`；`OfflinePatchRequest.target_content` 让 prompt 带上 `<<<FILE` 原文；`patch_nodes.generate_patch_node` 读取 T1 正文（读不到即 `TargetFileUnreadable`/`FAILED`）。
+- **两次真实失败与修复（门禁不放宽）**：第 1 次模型输出在 8192 `max_tokens` 下被截断（`Unterminated string`）→ 改为 `max_tokens=4096` 并要求完整文件；第 2 次 `evidence_refs must be a list`（模型给逗号串）→ 在解析层加 `_as_list` 归一（逗号/中文逗号/分号/换行），`impact_scope`、`risk_notes` 同法处理，门禁本身未降低任何一项。这两次失败的候选与门禁报错都留在该任务目录里作为负向样本。
+- **干净单任务真实全链路**：新任务 `og_20261226T090103Z`，真实诊断（`calls=2`、`total 3715`、`t1=0.9091`、`lost=["M012"]`）+ 真实模型补丁（`calls=1`、`total 1628`）→ 补丁门禁通过 → 确定性 Reviewer `approved=true`（仅 info `CORE_REVERIFY_REQUIRED`）→ 授权恢复 → 真实 Core 复验 `REPAIR_VERIFIED`，`task.json` 记 `repair_round=1`，并落盘 `repairs/round_1/{authorization.json,candidate_test.py,patch_candidate.json,patch_review.json,repair.diff,repair_manifest.json,repair_result.json,repair_summary.md,verify}`。这些任务目录在 `agent_runs/`（`.gitignore` 忽略），不入库。
+- **成本口径（按实测 token，不编造金额）**：单次真实诊断 3.4–3.7k tokens，单次真实补丁约 1.6k tokens；本会话真实调用总量约 15k tokens 量级。`estimated_cost` 字段仍为 `None`——没有接入价目表换算，就不写“花了多少钱”。
+- **测试**：新增 `tests/test_agent_model_repair.py` 5 项（状态还原路由、无 lost 拒绝、已终态拒绝、图内 生成→门禁→Reviewer→授权→apply 全链路、门禁拒绝时不得触达 apply）与 `tests/test_agent_patches.py` +2；全量 `pytest -q tests` **179 项通过**。
+- **未做**：模型生成补丁目前只有 Python 入口 `run_model_repair_via_graph`，未暴露 HTTP/CLI 正式入口；模型输出仍按不可信数据处理，门禁与 Core 复验不放宽；`estimated_cost` 计费换算未做。
 
 ## 2. 已验证基线与 M1 结果
 

@@ -77,7 +77,8 @@
         <tr><td>工具安全</td><td><span class="pill ok">通过</span></td><td>写工具必须经过审批门禁，禁止任意 shell</td></tr>
         <tr><td>单元与集成测试</td><td><span class="pill ok">172 项通过</span></td><td><code>pytest -q tests</code></td></tr>
         <tr><td>浏览器端到端</td><td><span class="pill ok">10/10、8/8、7/7</span></td><td>真实 Edge headless 驱动真实本地服务与真实 Core 子进程</td></tr>
-        <tr><td>真实模型批量 Eval</td><td><span class="pill warn">未执行</span></td><td>需 API Key 与成本预算，当前证据层为离线确定性评测</td></tr>
+        <tr><td>真实模型单任务全链路</td><td><span class="pill ok">已执行</span></td><td>DeepSeek 真实调用：诊断 2 次（3715 tokens）+ 模型生成补丁 1 次（1628 tokens）→ 门禁通过 → 真实 Core 复验 REPAIR_VERIFIED（任务 <code>og_20261226T090103Z</code>）</td></tr>
+      <tr><td>真实模型批量对照 Eval</td><td><span class="pill warn">未执行</span></td><td>需要在固定模型版本、固定样本与预算下做多任务批量对照，目前只有单任务真实证据，不能推断成功率</td></tr>
       </tbody>
     </table>
   </div>
@@ -112,7 +113,7 @@
   <div class="card">
     <ul>
       <li>本页是<strong>静态展示页</strong>；可执行服务只绑定 <code>127.0.0.1</code>，不做公网在线调用。</li>
-      <li>未接入付费模型，真实 LLM 批量 Eval 未执行；离线评测不代表模型通过率或线上效果。</li>
+      <li>真实模型只做了单任务证据（诊断 + 模型生成补丁 + 真实 Core 复验），批量对照 Eval 未做；离线评测与单任务样本都不代表模型通过率或线上效果。</li>
       <li>Docker/Compose、Redis/Celery、A2A 与分布式部署按 ADR-011 后置，不以未验证脚手架充数。</li>
       <li>未伪造用户访谈、上线、增长、客户合同或安全奖励等任何外部数据。</li>
     </ul>

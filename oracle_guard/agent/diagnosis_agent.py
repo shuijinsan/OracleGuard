@@ -115,6 +115,7 @@ class DeepSeekChatClient:
         base_url: str | None = None,
         model: str | None = None,
         timeout_s: int = 60,
+        max_tokens: int | None = None,
     ) -> None:
         self.api_key = api_key or os.getenv("DEEPSEEK_API_KEY")
         if not self.api_key:
@@ -128,17 +129,23 @@ class DeepSeekChatClient:
         ).rstrip("/")
         self.model = model or os.getenv("DEEPSEEK_MODEL") or "deepseek-chat"
         self.timeout_s = timeout_s
+        self.max_tokens = max_tokens
 
-    def complete(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
+    def complete(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
         url = f"{self.base_url}/chat/completions"
-        payload = {
+        payload: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
-            "tools": tools,
-            "tool_choice": "auto",
             "temperature": 0,
             "stream": False,
         }
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
+        if self.max_tokens:
+            payload["max_tokens"] = int(self.max_tokens)
         try:
             resp = requests.post(
                 url,

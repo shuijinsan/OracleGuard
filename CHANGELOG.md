@@ -15,9 +15,26 @@
 - `mcp_server/`：7 个只读工具、2 个 Resources、1 个诊断 Prompt，stdio 入口与真实子进程测试。
 - 浏览器 E2E：`e2e/web_repair_graph_smoke.py`、`e2e/job_smoke.py`、`e2e/jobs_panel_walkthrough.py`、`e2e/eval_workbench_walkthrough.py`。
 
+### Added（真实模型链路）
+
+- `oracle_guard/agent/patches/model_generator.py`：生产用 `ModelPatchGenerator`，通过 DeepSeek OpenAI 兼容接口做无工具补丁生成，记录 usage 与调用统计。
+- `oracle_guard/agent/graph/model_repair.py`：从 `task.json`/`diagnosis.json` 还原 T1 路径与哈希，路由到 `generate_patch`，授权恢复后走真实 Core 复验。
+- `DeepSeekChatClient.complete(messages, tools=None)` 支持无工具调用与 `max_tokens`；`OfflinePatchRequest.target_content` 把 T1 正文注入 prompt；`patch_nodes.generate_patch_node` 读取 T1 正文，读不到即失败。
+- `parse_structured_patch` 增加 `_as_list` 归一（逗号/中文逗号/分号/换行），`impact_scope`、`risk_notes` 同法处理；门禁条款未放宽。
+
+### Fixed
+
+- 模型输出在 8192 `max_tokens` 下被截断（`Unterminated string`）→ 默认生成 `max_tokens=4096` 并显式要求完整文件。
+- 模型把 `evidence_refs` 写成逗号串导致门禁报 `evidence_refs must be a list` → 在解析层归一为列表，而不是放宽校验。
+
 ### Notes
 
-- 全量 `pytest -q tests` 172 项通过；A010（Redis/Celery、A2A、多模型路由、分布式部署）按 ADR-011 后置，未以未验证脚手架充数。
+- 全量 `pytest -q tests` 179 项通过（新增 `tests/test_agent_model_repair.py` 5 项与 `tests/test_agent_patches.py` 2 项）。
+- 真实模型证据：任务 `og_20261226T090103Z` 真实诊断 2 次调用 / 3715 tokens（`lost=["M012"]`、`t1=0.9091`），真实模型补丁 1 次调用 / 1628 tokens，门禁通过、Reviewer `approved=true`、授权后真实 Core 复验 `REPAIR_VERIFIED`。任务目录在 `agent_runs/`，被 `.gitignore` 忽略，不入库。
+- 失败样本同步保留：`og_20261226T085702Z` 两次模型补丁尝试分别因截断与 `evidence_refs` 格式被拦下，终态 `NEEDS_HUMAN`，未用放宽门禁换取“成功”。
+- 成本只报实测 token（诊断 3.4–3.7k、补丁约 1.6k），`estimated_cost` 仍为 `None`：未接入价目表就不写金额。
+- 发布：`main` 已快进合并，Release `v3.5.0-rc1` 与 GitHub Pages 静态展示页（`docs/index.html`）上线；可执行服务不公网暴露。
+- A010（Redis/Celery、A2A、多模型路由、分布式部署）按 ADR-011 后置，未以未验证脚手架充数。
 
 ## 3.4.0rc1 — Agent MVP 与产品化收口
 

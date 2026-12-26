@@ -277,3 +277,35 @@ def test_graph_generate_review_then_wait_for_approval(tmp_path: Path):
     assert result["repair_candidate"]["candidate_sha256"]
     assert result["review_result"]["approved"] is True
     assert result["verification_result"]["patch_validation"]["ok"] is True
+
+
+def test_parse_structured_patch_normalizes_separated_list_fields():
+    payload = parse_structured_patch(
+        {
+            "target_path": "tests/test_x.py",
+            "candidate_text": "def test_x():\n    assert True\n",
+            "repair_goal": "restore M012",
+            "expected_behavior": "M012 killed again",
+            "evidence_refs": "M012, results/core_t1.json",
+            "impact_scope": "tests/test_x.py",
+            "risk_notes": {"level": "low"},
+        }
+    )
+
+    assert payload["evidence_refs"] == ["M012", "results/core_t1.json"]
+    assert payload["impact_scope"] == ["tests/test_x.py"]
+    assert isinstance(payload["risk_notes"], str)
+
+
+def test_build_repair_prompt_includes_current_file_content():
+    request = OfflinePatchRequest(
+        task_id="og_demo",
+        round_no=1,
+        target_path="tests/test_x.py",
+        original_sha256="0" * 64,
+        lost_ids=["M012"],
+        target_content="def test_boundary():\n    assert payload['id'] is None\n",
+    )
+    messages = build_repair_prompt(request)
+    assert "<<<FILE" in messages[1]["content"]
+    assert "assert payload['id'] is None" in messages[1]["content"]
