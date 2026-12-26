@@ -110,9 +110,9 @@
 
 ## 仍需授权或后续决策
 
-- 是否允许 push 到 GitHub、创建 Release 或配置公开部署。
-- 是否允许批量调用 DeepSeek 或其他模型做真实动态补丁、多 Agent 协作和 Agent Eval；开发与 CI 默认使用离线 fake 模型。
-- LangGraph、SQLite checkpoint 与 MCP SDK 已在本地开发过程中安装并写入 `pyproject.toml`；RAG/向量检索、Redis/Celery、Docker 等新增重依赖仍需单独确认。
+- 本人已于 2026-12-26 授权继续远程操作；`agent-mvp` 分支已推送到 GitHub。创建正式 Release、合并 `main` 或公网部署前仍需确认具体版本与影响范围。
+- 真实 DeepSeek 或其他模型批量调用、动态补丁和 Agent Eval 已获继续授权；执行前固定样本量、模型/Prompt 版本和成本上限，开发与 CI 默认仍使用离线 fake 模型。
+- LangGraph、SQLite checkpoint 与 MCP SDK 已安装并写入 `pyproject.toml`；RAG/向量检索、Redis/Celery、Docker 等重依赖在对应任务实际需要时引入。
 - 是否扩展到任意本地 Git 仓库；扩展前需明确测试执行风险、依赖安装策略和隔离方案。
 - Playwright 与本机 Edge E2E 已用于现有回归；新增浏览器依赖或跨浏览器 CI 仍需另行确认。
 - 期末考试窗口为 2027-01-05 至 01-08；考试前是否冻结新功能、只保留低强度修复和文档演练，由本人最终决定。

@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
 > 最后更新：2026-12-26 A007 离线 Agent Eval 与轨迹视图骨架
-> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval 与基础轨迹面板；全量 136 项测试通过；生产图修复桥接、真实模型 Eval 与浏览器轨迹验收待继续；未 push/Release/公网部署**
+> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval 与基础轨迹面板；全量 136 项测试通过；生产图修复桥接、真实模型 Eval 与浏览器轨迹验收待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
 > 分支：`agent-mvp`
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -83,6 +83,7 @@
 - `GET /api/runs/<task_id>` 新增 `trajectory` 聚合字段，专业证据区展示图节点、工具/模型 Span、Token、修复轮次、候选哈希、授权和复验结果；旧任务无 graph/tool span 时显式提示数据缺口。
 - 新增 `tests/test_agent_evaluation.py` 4 项测试；全量 `pytest -q tests` 通过（72+64 个测试点），`pip check` 无冲突，Dashboard 脚本通过 Node 语法检查。
 - 未完成边界：Web 生产任务尚未接入 LangGraph 图运行和 `TraceRecorder` 落盘；A005 结构化 Reviewer 也未桥接到既有 `apply_authorized_repair`，因此历史修复轮的 Reviewer 列只显示旧修复服务留痕，不虚构审查通过记录。本轮未调用付费模型。
+- 远程同步：经本人“都授权，你可以继续”的明确指示，`agent-mvp` 分支已于本轮首次推送到 `origin`（提交范围至 `9a9b63a`）；未创建 GitHub Release、未合并 `main`、未公网部署。
 
 ## 2. 已验证基线与 M1 结果
 
