@@ -146,6 +146,18 @@ def _export_report(args: ReportArgs, ctx: ToolContext) -> dict:
     }
 
 
+def _list_verification_manifests(_: EmptyArgs, ctx: ToolContext) -> list[dict]:
+    from ..web import list_manifests
+
+    return list_manifests(ctx.repo_root)
+
+
+def _list_repair_candidates(_: EmptyArgs, ctx: ToolContext) -> list[dict]:
+    from ..web import list_repair_candidates
+
+    return list_repair_candidates(ctx.repo_root)
+
+
 def create_default_registry() -> ToolRegistry:
     registry = ToolRegistry()
     tools = [
@@ -210,6 +222,22 @@ def create_default_registry() -> ToolRegistry:
             description="生成指定任务的 Markdown 或 JSON 验收报告内容。",
             args_model=ReportArgs,
             handler=_export_report,
+            permission=ToolPermission.READ,
+            timeout_s=30,
+        ),
+        ToolDefinition(
+            name="list_verification_manifests",
+            description="列出仓库版本化和本地上传的验收 Manifest。",
+            args_model=EmptyArgs,
+            handler=_list_verification_manifests,
+            permission=ToolPermission.READ,
+            timeout_s=30,
+        ),
+        ToolDefinition(
+            name="list_repair_candidates",
+            description="列出已准备的修复候选文件；仅读取列表，不应用补丁。",
+            args_model=EmptyArgs,
+            handler=_list_repair_candidates,
             permission=ToolPermission.READ,
             timeout_s=30,
         ),

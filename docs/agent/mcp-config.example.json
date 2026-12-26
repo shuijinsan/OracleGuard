@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "oracleguard-readonly": {
+      "command": "C:\\path\\to\\OracleGuard-github-audit\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "oracle_guard.mcp_server"],
+      "cwd": "C:\\path\\to\\OracleGuard-github-audit",
+      "env": {
+        "ORACLEGUARD_REPO_ROOT": "C:\\path\\to\\OracleGuard-github-audit",
+        "PYTHONIOENCODING": "utf-8"
+      }
+    }
+  }
+}

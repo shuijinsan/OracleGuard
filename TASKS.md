@@ -102,7 +102,7 @@
 | A003 | P0 | 统一 Tool Registry 与 Trace 骨架 | DONE | 新增 `agent/tools/`、`agent/tracing/`，包装仓库检查、Manifest 校验、预检、验收、任务状态、矩阵证据和报告工具；Pydantic 参数校验、写工具审批门禁、JSONL trace 与密钥脱敏；新增 10 项测试，全量 115 项通过 |
 | A004 | P0 | LangGraph Supervisor 状态图 | DONE | 安装并验证 `langgraph==1.3.6`、`langgraph-checkpoint-sqlite==3.2.0`；新增 `agent/graph/`、`AgentGraphState`、Supervisor 条件路由、审批中断/恢复、预算/证据不足分支、节点 trace、内存与 SQLite checkpoint；新增 7 项测试，全量 122 项通过。Core/修复服务的完整生产节点适配与动态补丁在 A005 继续 |
 | A005 | P0 | Repair/Reviewer 与动态补丁 | PARTIAL | 已完成结构化补丁 Schema、Prompt/JSON 解析、目标哈希/路径/语法/危险调用/证据门禁、确定性 Reviewer，以及图内生成→审查→授权等待测试；新增 8 项测试，全量 130 项通过。真实 LLM 补丁、图节点到既有授权修复/复验服务的生产桥接仍待后续 |
-| A006 | P0 | MCP Server 与真实 Client 验证 | TODO | `mcp_server/` 暴露只读工具、Resources/Prompts 和配置示例；写操作继续人工授权 |
+| A006 | P0 | MCP Server 与真实 Client 验证 | DONE | 安装并验证 `mcp==2.4.1`、`pydantic==2.14.4`；新增 `mcp_server/`，通过统一工具层暴露 7 个只读工具、2 个 Resources 和诊断 Prompt，提供 stdio 入口与 Client 配置示例；新增 2 项协议/真实子进程测试，全量 132 项通过、`pip check` 无冲突。未暴露补丁应用或修复执行工具 |
 | A007 | P0 | 基础 Agent Eval 与网页轨迹 | TODO | `evaluation/` 任务集、工具/路由/结果指标；专业视图展示图节点、工具、补丁、审查和 Token |
 | A008 | P1 | RAG、长期记忆、SQLite 恢复与异步 Job | TODO | 按 ADR-007/008 分模块实现，并补跨任务记忆、重启恢复和后台任务测试 |
 | A009 | P1 | FastAPI/SSE、Docker Compose 与完整 Eval 工作台 | TODO | 单机 Job 闭环后评估迁移收益；不把当前标准库服务直接称为异步队列 |
@@ -112,7 +112,7 @@
 
 - 是否允许 push 到 GitHub、创建 Release 或配置公开部署。
 - 是否允许批量调用 DeepSeek 或其他模型做真实动态补丁、多 Agent 协作和 Agent Eval；开发与 CI 默认使用离线 fake 模型。
-- 是否允许安装并锁定 LangGraph、MCP、RAG、异步任务等新增依赖；当前仅完成包版本查询，尚未安装。
+- LangGraph、SQLite checkpoint 与 MCP SDK 已在本地开发过程中安装并写入 `pyproject.toml`；RAG/向量检索、Redis/Celery、Docker 等新增重依赖仍需单独确认。
 - 是否扩展到任意本地 Git 仓库；扩展前需明确测试执行风险、依赖安装策略和隔离方案。
 - Playwright 与本机 Edge E2E 已用于现有回归；新增浏览器依赖或跨浏览器 CI 仍需另行确认。
 - 期末考试窗口为 2027-01-05 至 01-08；考试前是否冻结新功能、只保留低强度修复和文档演练，由本人最终决定。

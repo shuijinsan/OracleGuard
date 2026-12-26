@@ -33,7 +33,7 @@ oracle_guard/agent/
 
 ## ADR-003：P0 引入 LangGraph 1.x 显式状态图
 
-**候选版本**：`langgraph==1.3.6`；SQLite checkpoint 候选 `langgraph-checkpoint-sqlite==3.2.0`。版本来自 2026-12-26 `pip index versions`，安装前仍需在 Python 3.13.16 虚拟环境完成依赖解析和导入验证，并把最终锁定结果写入测试证据。
+**已验证版本**：`langgraph==1.3.6`、`langgraph-checkpoint-sqlite==3.2.0` 已安装到项目 `.venv` 并写入 `pyproject.toml`；A004 状态图、审批恢复和 SQLite checkpoint 测试通过。
 
 **统一状态**：新增 `AgentGraphState`，覆盖任务、仓库、Manifest、计划、当前节点、工具调用/结果、验收结果、证据、补丁、审查、授权、轮次、Token、预算、错误和报告。旧 `TaskState` 继续作为任务目录持久化模型，由图节点映射更新。
 
@@ -63,7 +63,7 @@ START
 
 **决策**：所有 Core、文件、Git、补丁、报告和记忆能力先收敛为带名称、输入/输出 Schema、权限级别、超时、重试、写标记和错误类型的工具定义。MCP Server 只是该工具层的标准协议出口。
 
-**P0 只读工具**：`inspect_repository`、`inspect_changes`、`check_manifest`、`run_preflight`、`verify_acceptance`、`get_regression_evidence`、`get_task_status`、`export_report`。
+**P0 只读/受控执行工具**：`inspect_repository`、`inspect_changes`、`check_manifest`、`run_preflight`、`verify_acceptance`、`get_regression_evidence`、`get_task_status`、`export_report`、`list_verification_manifests`、`list_repair_candidates`。其中预检和 Core 验收属于受控执行工具；修复写入仍未开放。
 
 **写工具单独授权**：`apply_approved_patch`、`run_regression_tests`、`reverify` 必须绑定任务、补丁哈希、目标文件版本、授权人、轮次和有效期。
 
@@ -97,12 +97,14 @@ START
 
 **决策**：P0/P1 间使用官方 MCP Python SDK 实现 stdio Server，先暴露只读验收与报告工具；写修复工具仍保留人工授权和本地边界。A2A 等 MCP、任务状态和报告契约稳定后再作为独立服务协议扩展。
 
+**A006 落地记录**：已使用 `mcp==2.4.1` 的 `MCPServer`/`Client` API 实现 7 个只读工具、2 个 Resources 和 1 个诊断 Prompt；真实 stdio 子进程 Client 测试通过。MCP 层只做协议适配，工具参数校验、错误封装和 trace 仍由 A003 `ToolRegistry` 负责。
+
 ## ADR-010：网页继续采用渐进披露
 
 **决策**：非技术首页默认展示目标、Agent 当前动作、业务结论、风险和下一步；LangGraph 图、span、工具 JSON、Prompt、Token、RAG/记忆命中和 Eval 指标放入“专业视图”。所有运行状态来自真实任务/事件/trace，历史回放、离线模拟和真实模型执行必须显式标记。
 
 ## 待验证与授权
 
-- 已安装并验证 `langgraph==1.3.6`、`langgraph-checkpoint-sqlite==3.2.0`，已写入 `pyproject.toml`，`pip check` 无冲突；`mcp` 兼容版本待 A006 安装验证。
+- 已安装并验证 `langgraph==1.3.6`、`langgraph-checkpoint-sqlite==3.2.0`、`mcp==2.4.1`；MCP 依赖解析将 `pydantic` 升级并锁定为 `2.14.4`，已刷新 editable 包元数据，`pip check` 无冲突。
 - 真实 LLM 动态补丁与多 Agent 调用需要 API Key 和付费调用授权。
 - 引入 Docker、Redis/Celery、公网部署、push/release 分别单独确认。

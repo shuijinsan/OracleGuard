@@ -26,6 +26,8 @@ def test_default_registry_exposes_structured_schemas():
         "get_task_status",
         "inspect_changes",
         "inspect_repository",
+        "list_repair_candidates",
+        "list_verification_manifests",
         "run_preflight",
         "verify_acceptance",
     ]

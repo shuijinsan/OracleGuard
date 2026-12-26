@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-26 A005 离线补丁门禁与 Reviewer
-> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化进入 P0：统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁与确定性 Reviewer 已落盘；全量 130 项测试通过；真实 LLM 补丁、MCP 与修复服务生产桥接待继续/授权；未 push/Release/公网部署**
+> 最后更新：2026-12-26 A006 只读 MCP Server
+> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁、确定性 Reviewer 与只读 MCP Server；全量 132 项测试通过；真实 LLM 补丁、修复服务生产桥接与 A007 Eval/轨迹视图待继续/授权；未 push/Release/公网部署**
 > 分支：`agent-mvp`
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -66,6 +66,15 @@
 - `graph/patch_nodes.py` 接入 LangGraph 生成与审查节点；测试使用离线 fake generator 验证“生成→门禁→Reviewer→等待人工授权”，未执行补丁写入或 Core 子进程。
 - 新增 `tests/test_agent_patches.py` 8 项测试，包含真实 S01 T1 与既有 M012 修复候选的门禁回放；全量 `pytest -q tests` 通过（72+58 个测试点）。
 - 未完成边界：尚未接入真实 LLM 补丁生成，也未把图的授权应用节点桥接到 `apply_authorized_repair`；既有授权修复服务和历史真实任务证据仍独立有效。
+
+## 1.11 只读 MCP Server（2026-12-26）
+
+- 安装并锁定 `mcp==2.4.1`；其依赖要求 Pydantic 2.12+，本地环境升级并锁定为 `pydantic==2.14.4`，刷新 editable 包元数据后 `pip check` 无冲突。
+- 新增 `oracle_guard/mcp_server/` 与 `oracleguard-mcp` 命令入口，使用 MCP 2.x `MCPServer`/`Client` API 和 stdio 传输；`ORACLEGUARD_REPO_ROOT` 可隔离服务仓库根。
+- 通过统一 Tool Registry 暴露 7 个只读工具：仓库检查、Manifest 列表、修复候选列表、Manifest 校验、任务状态、回归证据和报告导出；另提供能力/修复策略 Resources 与 `diagnose_regression` Prompt。
+- 工具层同步新增 `list_verification_manifests`、`list_repair_candidates` 两个查询工具，默认注册工具由 8 个增至 10 个，MCP 调用 actor 为 `mcp-client`。
+- 新增 `tests/test_mcp_server.py` 2 项测试：进程内 MCP 协议发现/调用，以及真实 stdio 子进程 Client 握手和只读工具调用；全量 `pytest -q tests` 通过（72+60 个测试点）。
+- 新增 `docs/agent/MCP_SERVER.md` 与 `docs/agent/mcp-config.example.json`。MCP 不暴露补丁应用、修复执行、上传、删除或任意命令工具；Manifest 业务校验失败通过返回体 `ok=false` 表达，路径/参数/任务缺失等工具异常才是 MCP 协议错误。
 
 ## 2. 已验证基线与 M1 结果
 
