@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -36,6 +37,14 @@ from ..preflight import runtime_preflight
 TASK_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 DEFAULT_MANIFEST = "results/verification_manifests/S01_natural_list.json"
 DEFAULT_REPAIRED_FILE = "fixtures/repairs/S01_M012_repaired_candidate.py"
+STREAM_TERMINAL_STATUSES = {
+    "REPAIR_VERIFIED",
+    "REPAIR_BUDGET_EXHAUSTED",
+    "AWAITING_REPAIR_AUTHORIZATION",
+    "NEEDS_HUMAN",
+    "FAILED",
+    "COMPLETED",
+}
 
 from .dashboard_html import DASHBOARD_HTML
 
@@ -129,6 +138,22 @@ def _rounds(task_dir: Path) -> list[dict[str, Any]]:
             }
         )
     return items
+
+
+def _read_events(task_dir: Path) -> list[dict[str, Any]]:
+    path = task_dir / "events.jsonl"
+    if not path.is_file():
+        return []
+    events = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return events
 
 
 def get_run_detail(repo: Path, task_id: str) -> dict[str, Any]:
@@ -416,6 +441,50 @@ def make_handler(repo: Path):
                 raise HttpError(400, "JSON object required")
             return data
 
+        def _stream_task_events(self, task_id: str, since: int, timeout_s: float) -> None:
+            """Server-sent events over a task's events.jsonl, ending at a terminal status."""
+
+            task_dir = _task_dir(repo, task_id)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Accel-Buffering", "no")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            cursor = max(int(since), 0)
+            deadline = time.monotonic() + max(float(timeout_s), 1.0)
+            try:
+                while True:
+                    events = _read_events(task_dir)
+                    for index in range(cursor, len(events)):
+                        payload = {"seq": index + 1, "event": events[index]}
+                        chunk = (
+                            f"id: {index + 1}\n"
+                            f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+                        )
+                        self.wfile.write(chunk.encode("utf-8"))
+                    cursor = len(events)
+                    task_path = task_dir / "task.json"
+                    task = _read_json(task_path) if task_path.is_file() else {}
+                    status = str(task.get("status") or "")
+                    if status in STREAM_TERMINAL_STATUSES or time.monotonic() >= deadline:
+                        tail = json.dumps(
+                            {
+                                "status": status,
+                                "events": cursor,
+                                "reason": "terminal" if status in STREAM_TERMINAL_STATUSES else "timeout",
+                            },
+                            ensure_ascii=False,
+                        )
+                        self.wfile.write(f"event: end\ndata: {tail}\n\n".encode("utf-8"))
+                        self.wfile.flush()
+                        return
+                    self.wfile.flush()
+                    time.sleep(0.5)
+            except (BrokenPipeError, ConnectionResetError):
+                return
+
         def do_GET(self) -> None:  # noqa: N802
             try:
                 self._check_loopback_host()
@@ -435,6 +504,13 @@ def make_handler(repo: Path):
                     self._send_json(200, {"candidates": list_repair_candidates(repo)})
                 elif path == "/api/jobs":
                     self._send_json(200, {"jobs": job_runner(repo).list()})
+                elif stream_match := re.fullmatch(r"/api/streams/tasks/([A-Za-z0-9_-]+)", path):
+                    params = parse_qs(parsed.query)
+                    self._stream_task_events(
+                        stream_match.group(1),
+                        since=int(params.get("since", ["0"])[0] or 0),
+                        timeout_s=min(float(params.get("timeout_s", ["20"])[0] or 20), 30.0),
+                    )
                 elif path == "/api/knowledge":
                     params = parse_qs(parsed.query)
                     self._send_json(

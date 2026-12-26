@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-26 跨任务记忆与检索对照（1.16）
-> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、轨迹面板、授权图节点到既有修复/复验服务的桥接、Web 授权修复走图运行时（SQLite checkpoint）、单机异步 Job（幂等/协作取消/重启恢复）、跨任务记忆与检索对照；全量 159 项测试通过、HTTP+真实 Core 端到端 10/10 与 Job 冒烟 9/9 通过；SSE/完整 Eval 工作台、自动续跑、真实模型动态补丁待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
+> 最后更新：2026-12-26 SSE 任务事件流（1.17）
+> 当前阶段：**Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、轨迹面板、Web 授权修复走图运行时（SQLite checkpoint）、单机异步 Job、跨任务记忆与检索对照、SSE 任务事件流；全量 163 项测试通过、HTTP+真实 Core 端到端 10/10、Job 冒烟 9/9、SSE 真实回放 20 事件通过；前端接 SSE、Docker Compose、完整 Eval 工作台、自动续跑与真实模型动态补丁待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
 > 分支：`agent-mvp`
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -123,6 +123,13 @@
 - 接入：`GET /api/knowledge?q=&mode=&top_k=&min_evidence=`；授权修复入口在建图状态时检索知识并写入 `retrieved_knowledge`（检索失败只降级为空，不阻塞修复），修复响应新增 `knowledge_hits`。
 - 验证：新增 `tests/test_agent_knowledge.py` 7 项（持久化去重、harvest 证据分层、模式与证据门槛、结构化加权排序、分词、离线对照真实数字、API 400/命中），全量 `pytest -q tests` 159 项通过；本机 `--harvest` 扫描 11 个历史任务生成 8 条记忆记录（10 条种子 + 8 条记忆 = 18 条）。
 - 未完成边界：无向量检索、无 Embedding、无跨会话记忆压缩；`OBSERVED` 记录默认不可召回，需显式放宽门槛；Job 仍无自动续跑。
+
+## 1.17 SSE 任务事件流（2026-12-26，A009 slice 1）
+
+- 新增 `GET /api/streams/tasks/<task_id>?since=<seq>&timeout_s=<s>`：以 `text/event-stream` 逐条推送任务 `events.jsonl`，`since` 支持断点续读，任务进入终态（`REPAIR_VERIFIED`/`REPAIR_BUDGET_EXHAUSTED`/`AWAITING_REPAIR_AUTHORIZATION`/`NEEDS_HUMAN`/`FAILED`/`COMPLETED`）或超时（上限 30s）后发送 `event: end` 帧并关闭连接；客户端断开只结束该连接，不影响任务。
+- 仍是标准库实现，没有迁移 FastAPI：单机 loopback、无认证、无并发压测数据，暂不引入 Web 框架依赖。
+- 验证：新增 `tests/test_agent_web_stream.py` 4 项（重放并在终态收尾、`since` 断点、无终态时超时收尾、未知任务 404），全量 `pytest -q tests` 163 项通过；真实任务 `og_20261226T080619Z` 通过 SSE 回放 20 条事件 + `end` 帧（`status=REPAIR_VERIFIED`）。
+- 未完成边界：仪表盘前端仍在轮询，未接 `EventSource`；Dockerfile/Compose 未做（本机无 Docker，写了也无法验证，按“不交付未验证产物”原则暂缓）；完整 Eval 工作台未开始。
 
 ## 2. 已验证基线与 M1 结果
 
