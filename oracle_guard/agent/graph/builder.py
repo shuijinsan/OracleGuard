@@ -59,7 +59,8 @@ def request_approval_node(state: AgentGraphState, deps: GraphDeps) -> dict[str, 
             "final_status": GraphStatus.NEEDS_HUMAN,
             "errors": [{"type": "ApprovalBlocked", "message": "review has not approved the patch"}],
         }
-    if not candidate.get("sha256"):
+    candidate_hash = candidate.get("candidate_sha256") or candidate.get("sha256")
+    if not candidate_hash:
         return {
             "final_status": GraphStatus.NEEDS_HUMAN,
             "errors": [{"type": "ApprovalBlocked", "message": "repair candidate sha256 is missing"}],

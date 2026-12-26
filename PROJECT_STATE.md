@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-26 A004 LangGraph Supervisor 状态图骨架
-> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化进入 P0：能力审计、架构决策、统一工具层/Trace、LangGraph 状态路由与 checkpoint 已落盘；全量 122 项测试通过；MCP 与真实模型动态补丁待授权/实现；未 push/Release/公网部署**
+> 最后更新：2026-12-26 A005 离线补丁门禁与 Reviewer
+> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化进入 P0：统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁与确定性 Reviewer 已落盘；全量 130 项测试通过；真实 LLM 补丁、MCP 与修复服务生产桥接待继续/授权；未 push/Release/公网部署**
 > 分支：`agent-mvp`
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -57,6 +57,15 @@
 - 节点异常转换为 `FAILED` 状态和 trace error span；提供内存 checkpointer，并验证 SQLite checkpointer 可在新图实例中读取同一线程状态。
 - `run_preflight_node` 已通过统一 Tool Registry 接入真实 Manifest 预检边界；其余 Core 验收、诊断、动态补丁、Reviewer 和修复复验节点目前是可注入端口，测试使用确定性 fake handler，不宣称已完成真实动态补丁闭环。
 - 新增 `tests/test_agent_graph.py` 7 项测试；全量 `pytest -q tests` 通过（72+50 个测试点）。
+
+## 1.10 离线补丁门禁与确定性 Reviewer（2026-12-26）
+
+- 新增 `oracle_guard/agent/patches/`：`PatchCandidate`、验证报告和 Review 结果契约；Repair Prompt 与结构化 JSON 解析；生成器由调用方注入，本阶段不调用付费模型。
+- 补丁执行前门禁覆盖：唯一 T1 路径白名单、原始文件 SHA-256、空补丁/无变化、Python 语法、至少一个断言、危险导入和 `eval/exec/subprocess/socket/requests/pytest.skip/xfail` 等调用、变更行数和 Lost 证据引用。
+- 确定性 Reviewer 校验修复目标、预期行为、证据、影响范围和风险说明，并明确“通过静态审查不等于 Core 复验通过”；授权后仍需同范围 Core 复验。
+- `graph/patch_nodes.py` 接入 LangGraph 生成与审查节点；测试使用离线 fake generator 验证“生成→门禁→Reviewer→等待人工授权”，未执行补丁写入或 Core 子进程。
+- 新增 `tests/test_agent_patches.py` 8 项测试，包含真实 S01 T1 与既有 M012 修复候选的门禁回放；全量 `pytest -q tests` 通过（72+58 个测试点）。
+- 未完成边界：尚未接入真实 LLM 补丁生成，也未把图的授权应用节点桥接到 `apply_authorized_repair`；既有授权修复服务和历史真实任务证据仍独立有效。
 
 ## 2. 已验证基线与 M1 结果
 
