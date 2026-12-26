@@ -93,10 +93,26 @@
 | T505 | P1 | 最终验收报告 | DONE | `FINAL_ACCEPTANCE_REPORT.md` |
 | T506 | P2 | 本地 Git 提交 | DONE | 按模块形成本地提交；最终收口提交见 `git log`。未 push，远程操作待授权 |
 
+## 阶段七：正规 Agent 工程升级（2026-12-26 任务书）
+
+| ID | 优先级 | 任务 | 状态 | 证据/位置 |
+|---|---|---|---|---|
+| A001 | P0 | 能力审计与基线 | DONE | `AGENT_CAPABILITY_AUDIT.md`：30 项能力状态、代码位置、缺口和验收门；105 项测试通过，Core self-check `VERIFIED` |
+| A002 | P0 | 目标架构与依赖决策 | DONE | `ARCHITECTURE_DECISIONS.md`：确定性 Core、绞杀者迁移、LangGraph 候选版本、工具层、授权补丁、离线模型优先 |
+| A003 | P0 | 统一 Tool Registry 与 Trace 骨架 | TODO | 新增 `agent/tools/`、`agent/tracing/`，先包装只读验收/证据/报告工具并补 schema/权限/事件测试 |
+| A004 | P0 | LangGraph Supervisor 状态图 | TODO | 新增 `agent/graph/` 与 `AgentGraphState`，覆盖预检、验收、诊断、修复、审查、授权、复验、预算和证据不足路由 |
+| A005 | P0 | Repair/Reviewer 与动态补丁 | TODO | 结构化补丁生成、diff/哈希/范围/语法门禁、Reviewer 语义审查；离线 fake 模型先行，真实模型调用待授权 |
+| A006 | P0 | MCP Server 与真实 Client 验证 | TODO | `mcp_server/` 暴露只读工具、Resources/Prompts 和配置示例；写操作继续人工授权 |
+| A007 | P0 | 基础 Agent Eval 与网页轨迹 | TODO | `evaluation/` 任务集、工具/路由/结果指标；专业视图展示图节点、工具、补丁、审查和 Token |
+| A008 | P1 | RAG、长期记忆、SQLite 恢复与异步 Job | TODO | 按 ADR-007/008 分模块实现，并补跨任务记忆、重启恢复和后台任务测试 |
+| A009 | P1 | FastAPI/SSE、Docker Compose 与完整 Eval 工作台 | TODO | 单机 Job 闭环后评估迁移收益；不把当前标准库服务直接称为异步队列 |
+| A010 | P2 | A2A、Redis/Celery、多模型路由与分布式部署 | TODO | 以真实协议、多 Worker 和资源测试作为验收依据 |
+
 ## 仍需授权或后续决策
 
 - 是否允许 push 到 GitHub、创建 Release 或配置公开部署。
-- 是否允许批量调用 DeepSeek 做真实 Agent Eval；当前仅保留少量人工触发任务和离线回归。
+- 是否允许批量调用 DeepSeek 或其他模型做真实动态补丁、多 Agent 协作和 Agent Eval；开发与 CI 默认使用离线 fake 模型。
+- 是否允许安装并锁定 LangGraph、MCP、RAG、异步任务等新增依赖；当前仅完成包版本查询，尚未安装。
 - 是否扩展到任意本地 Git 仓库；扩展前需明确测试执行风险、依赖安装策略和隔离方案。
-- 是否安装 Playwright/浏览器自动化依赖并补截图 E2E。
+- Playwright 与本机 Edge E2E 已用于现有回归；新增浏览器依赖或跨浏览器 CI 仍需另行确认。
 - 期末考试窗口为 2027-01-05 至 01-08；考试前是否冻结新功能、只保留低强度修复和文档演练，由本人最终决定。

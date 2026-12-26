@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-26 Web 文件选择与重试增量  
-> 当前阶段：**本地可演示 RC + UX 专项：五入口业务化首页、一分钟 S01 教学、一键预检/验收、六层结果、通俗样本详情、授权修复对比、真实事件时间线、响应式页面、Manifest 上传、修复候选选择和失败诊断重试已落地；全量 105 项测试通过，聚焦 Edge E2E 3/3、回放 E2E 17/17 通过；未 push/Release/公网部署**  
+> 最后更新：2026-12-26 Agent 工程升级审计与架构决策  
+> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化进入 P0：能力审计、分层映射、LangGraph/工具层/补丁授权/MCP/Eval 路线已落盘；全量 105 项测试与 Core self-check 通过；LangGraph/MCP 等新依赖尚未安装，真实模型动态补丁待授权；未 push/Release/公网部署**  
 > 分支：`agent-mvp`  
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -32,6 +32,14 @@
 - 失败任务详情新增“按原配置重试”，使用原 `manifest_path`、`provider` 和请求说明发起新任务；诊断/修复请求执行期间每 1.2 秒刷新任务列表状态。
 - 验证：`pytest -q tests` 共 105 项通过；`e2e/web_p2_walkthrough.py` 使用临时仓库和合成失败/待授权任务，Edge 验证上传选中、候选下拉、重试入口 3/3 通过；`UX_SKIP_RUN=1 e2e/ux_walkthrough.py` 回放验证 17/17 通过。
 - 证据边界：本轮未执行新的真实 Core 验收或修复子进程；最新真实修复任务仍为 `og_20261225T142554Z`。前端轮询只刷新任务列表状态，不等同 SSE 事件流，也不支持运行中取消。
+
+## 1.7 正规 Agent 工程升级基线（2026-12-26）
+
+- 新增 `AGENT_CAPABILITY_AUDIT.md`：按任务书审计 LLM、Tool Calling、LangGraph、多 Agent、RAG、记忆、MCP、A2A、Eval、Tracing、异步队列、补丁生成、隔离执行和部署等 30 项能力。
+- 新增 `ARCHITECTURE_DECISIONS.md`：确认确定性 Core 权威、绞杀者增量迁移、LangGraph 1.x 状态图、统一工具层、补丁哈希授权、离线 Fake Model 优先、MCP stdio 优先和单机 Job 先于 Celery。
+- 包索引候选版本：`langgraph==1.3.6`、`langgraph-checkpoint-sqlite==3.2.0`、`mcp==2.4.1`；尚未安装，依赖兼容性和锁定结果待下一阶段验证。
+- 本轮实测：`pytest -q tests` 退出码 0（105 个测试点）；`oracle_guard self-check` 返回 `VERIFIED`，Core 范围 65 项，S01 仍为 `REGRESSION/Lost=[M012]`。
+- 下一模块：统一 Tool Registry 与 trace 骨架，随后接入 LangGraph Supervisor 路由；不发起付费模型批量调用，不把预置修复候选称为 LLM 动态补丁。
 
 ## 2. 已验证基线与 M1 结果
 
