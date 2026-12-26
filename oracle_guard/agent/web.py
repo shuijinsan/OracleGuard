@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote, urlparse
+from uuid import uuid4
 
 from .agent_service import run_diagnosis
 from .contracts import ExecutionBudget, TaskStatus
@@ -161,28 +163,82 @@ def list_runs(repo: Path) -> list[dict[str, Any]]:
     return sorted(summaries, key=lambda x: x.get("task_id", ""), reverse=True)
 
 
+MANIFEST_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*\.json$")
+
+
+def _manifest_summary(path: Path, repo: Path, source: str) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            data = {}
+    except (OSError, json.JSONDecodeError):
+        data = {}
+    ids = data.get("expected_mutant_ids") or []
+    tests = data.get("tests") or {}
+    return {
+        "path": str(path.relative_to(repo)).replace("\\", "/"),
+        "name": path.stem,
+        "function": data.get("function") or "",
+        "expected_count": len(ids) if isinstance(ids, list) else 0,
+        "has_t0": bool(tests.get("t0")),
+        "has_t1": bool(tests.get("t1")),
+        "note": data.get("note") or "",
+        "source": source,
+    }
+
+
 def list_manifests(repo: Path) -> list[dict[str, Any]]:
-    """List versioned verification manifests available in this repository."""
-    root = repo / "results" / "verification_manifests"
+    """List versioned and locally uploaded manifests available to this repo."""
+    roots = [
+        (repo / "results" / "verification_manifests", "versioned"),
+        (repo / "agent_uploads" / "manifests", "uploaded"),
+    ]
+    items: list[dict[str, Any]] = []
+    for root, source in roots:
+        if not root.is_dir():
+            continue
+        for path in sorted(root.glob("*.json")):
+            items.append(_manifest_summary(path, repo, source))
+    return sorted(items, key=lambda item: item["path"])
+
+
+def upload_manifest(repo: Path, body: dict[str, Any]) -> dict[str, Any]:
+    raw_name = str(body.get("filename") or "uploaded-manifest.json")
+    filename = Path(raw_name).name
+    if not MANIFEST_NAME_RE.fullmatch(filename):
+        raise HttpError(400, "filename must be a safe .json filename")
+
+    content = body.get("content")
+    if not isinstance(content, str) or not content.strip():
+        raise HttpError(400, "manifest JSON content is required")
+    try:
+        data = json.loads(content)
+    except json.JSONDecodeError as exc:
+        raise HttpError(400, f"invalid JSON: {exc.msg}") from exc
+    if not isinstance(data, dict):
+        raise HttpError(400, "manifest must be a JSON object")
+
+    upload_dir = resolve_within(repo, "agent_uploads/manifests")
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    target = upload_dir / f"{stamp}_{uuid4().hex[:8]}_{filename}"
+    target.write_text(content, encoding="utf-8")
+    return {"ok": True, "manifest": _manifest_summary(target, repo, "uploaded")}
+
+
+def list_repair_candidates(repo: Path) -> list[dict[str, Any]]:
+    root = repo / "fixtures" / "repairs"
     if not root.is_dir():
         return []
-    items: list[dict[str, Any]] = []
-    for path in sorted(root.glob("*.json")):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            data = {}
-        ids = data.get("expected_mutant_ids") or []
-        tests = data.get("tests") or {}
+    items = []
+    for path in sorted(root.glob("*.py")):
+        if not path.is_file():
+            continue
         items.append(
             {
                 "path": str(path.relative_to(repo)).replace("\\", "/"),
-                "name": path.stem,
-                "function": data.get("function") or "",
-                "expected_count": len(ids) if isinstance(ids, list) else 0,
-                "has_t0": bool(tests.get("t0")),
-                "has_t1": bool(tests.get("t1")),
-                "note": data.get("note") or "",
+                "name": path.name,
+                "size": path.stat().st_size,
             }
         )
     return items
@@ -316,6 +372,8 @@ def make_handler(repo: Path):
                     self._send_json(200, list_runs(repo))
                 elif path == "/api/manifests":
                     self._send_json(200, {"manifests": list_manifests(repo)})
+                elif path == "/api/repair-candidates":
+                    self._send_json(200, {"candidates": list_repair_candidates(repo)})
                 elif report_match := re.fullmatch(
                     r"/api/runs/([A-Za-z0-9_-]+)/report", path
                 ):
@@ -364,6 +422,8 @@ def make_handler(repo: Path):
                 body = self._body()
                 if path == "/api/diagnose":
                     self._send_json(200, diagnose(repo, body))
+                elif path == "/api/manifests/upload":
+                    self._send_json(200, upload_manifest(repo, body))
                 elif path == "/api/preflight":
                     self._send_json(200, preflight(repo, body))
                 elif path == "/api/runtime-preflight":

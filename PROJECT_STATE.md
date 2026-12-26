@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-25 UX 专项整改  
-> 当前阶段：**本地可演示 RC + UX 专项：五入口业务化首页、一分钟 S01 教学、一键预检/验收、六层结果、通俗样本详情、授权修复对比、真实事件时间线和响应式页面已落地；全量 102 项测试通过，本机 Edge E2E 17/17 通过；未 push/Release/公网部署**  
+> 最后更新：2026-12-26 Web 文件选择与重试增量  
+> 当前阶段：**本地可演示 RC + UX 专项：五入口业务化首页、一分钟 S01 教学、一键预检/验收、六层结果、通俗样本详情、授权修复对比、真实事件时间线、响应式页面、Manifest 上传、修复候选选择和失败诊断重试已落地；全量 105 项测试通过，聚焦 Edge E2E 3/3、回放 E2E 17/17 通过；未 push/Release/公网部署**  
 > 分支：`agent-mvp`  
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -23,7 +23,15 @@
 - 最新完整浏览器任务：`og_20261225T142554Z`。一键流程完成配置完整性、运行预检、Core 验收、M012 证据查看、授权修复和同范围复验；修复后 `REPAIR_VERIFIED`，第 1 轮 Lost 为空。
 - 自动化结果：`pytest -q tests` 共 102 项通过；E2E 17/17 通过且无业务控制台错误。
 - 增量能力：`/api/manifests` 配置候选、规则/AI 解释与 Token 用量、修复前后 T0/T1 分数和 Retained 对比。
-- 后续边界：通用文件选择、实时进度、任务取消/重试、AI 自动修复补丁、跨浏览器 CI E2E 仍在 `TASKS.md` 跟踪。
+- 后续边界：跨目录/跨仓库文件浏览、SSE 实时事件流、任务取消、修复轮内重试、AI 自动修复补丁、跨浏览器 CI E2E 仍在 `TASKS.md` 跟踪。
+
+## 1.6 Web 文件选择与失败重试增量（2026-12-26）
+
+- 新增 `POST /api/manifests/upload`：仅接受安全 `.json` 文件名和 JSON 对象，保存到 `agent_uploads/manifests/`，并在 `/api/manifests` 中以 `source=uploaded` 返回。
+- 新增 `GET /api/repair-candidates`：列出 `fixtures/repairs/*.py`；授权修复面板可选择候选并通过既有 `repaired_file` 参数提交。
+- 失败任务详情新增“按原配置重试”，使用原 `manifest_path`、`provider` 和请求说明发起新任务；诊断/修复请求执行期间每 1.2 秒刷新任务列表状态。
+- 验证：`pytest -q tests` 共 105 项通过；`e2e/web_p2_walkthrough.py` 使用临时仓库和合成失败/待授权任务，Edge 验证上传选中、候选下拉、重试入口 3/3 通过；`UX_SKIP_RUN=1 e2e/ux_walkthrough.py` 回放验证 17/17 通过。
+- 证据边界：本轮未执行新的真实 Core 验收或修复子进程；最新真实修复任务仍为 `og_20261225T142554Z`。前端轮询只刷新任务列表状态，不等同 SSE 事件流，也不支持运行中取消。
 
 ## 2. 已验证基线与 M1 结果
 

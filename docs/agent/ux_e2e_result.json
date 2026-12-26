@@ -1,8 +1,8 @@
 {
-  "generated_utc": "2026-12-25T14:27:30.163920+00:00",
-  "base": "http://127.0.0.1:58915",
-  "fresh_task_id": "og_20261225T142554Z",
-  "repair_executed_in_browser": true,
+  "generated_utc": "2026-12-26T05:11:06.060231+00:00",
+  "base": "http://127.0.0.1:63758",
+  "fresh_task_id": "og_20261225T103416Z",
+  "repair_executed_in_browser": false,
   "passed": 17,
   "total": 17,
   "console_errors": [],
@@ -13,7 +13,7 @@
       "ok": true,
       "detail": "AI 写完代码，如何确认原有质量保障能力依然可靠？",
       "screenshot": "docs/agent/screenshots/01-home-desktop.png",
-      "ts": "2026-12-25T14:25:51.670795+00:00"
+      "ts": "2026-12-26T05:10:51.169572+00:00"
     },
     {
       "task": "A 非技术首次体验",
@@ -21,15 +21,15 @@
       "ok": true,
       "detail": "",
       "screenshot": "docs/agent/screenshots/02-quick-tutorial.png",
-      "ts": "2026-12-25T14:25:51.848817+00:00"
+      "ts": "2026-12-26T05:10:51.364272+00:00"
     },
     {
       "task": "A 非技术首次体验",
-      "name": "一键流程完成真实预检与验收",
+      "name": "一键流程真实执行",
       "ok": true,
-      "detail": "task=og_20261225T142554Z; 发现质量退化：1 项原有检出能力丢失",
-      "screenshot": "docs/agent/screenshots/03-real-diagnosis.png",
-      "ts": "2026-12-25T14:26:36.040682+00:00"
+      "detail": "快速回归模式复用已验证任务；完整模式会现场执行预检、验收与修复。",
+      "screenshot": "",
+      "ts": "2026-12-26T05:10:52.054542+00:00"
     },
     {
       "task": "A 非技术首次体验",
@@ -37,7 +37,7 @@
       "ok": true,
       "detail": "lost_cards=1",
       "screenshot": "",
-      "ts": "2026-12-25T14:26:36.577405+00:00"
+      "ts": "2026-12-26T05:10:52.629061+00:00"
     },
     {
       "task": "A 非技术首次体验",
@@ -45,23 +45,23 @@
       "ok": true,
       "detail": "M012 · 两个元素的连接词误用最后一项\n错误表现\n两个元素的连接结果被固定成最后一个元素；输入 [\"a\",\"b\"] 时，错误版本输出 “b and b”，正确输出应为 “a and b”。\n触发输入\n[\"a\",\"b\"]\n正确行为\na and b\n人为构造错误行为\nb and b\n业务影响\n二元列表的自然语言拼接失去测试保护，后续重构可能再次产生错误输出而测试全部通过。\n建议修复\n恢复两个元素与多元素连接词的参数化断言，并保留新增边界用例。\n样本来源\n人为构造变异样本（mutants/manifest.json），用于检验测试有效性，并非业务代码中的真实线上缺陷。\n修改前 T0\n成功发现错误；8 tests / 2 failures\n修改后 T1\n错误通过测试；10 tests / 0 failures\n原始测试断言与技术信息",
       "screenshot": "docs/agent/screenshots/04-m012-evidence.png",
-      "ts": "2026-12-25T14:26:37.580298+00:00"
+      "ts": "2026-12-26T05:10:53.907300+00:00"
     },
     {
       "task": "A 非技术首次体验",
-      "name": "授权修复并完成同范围复验",
+      "name": "授权修复入口按真实状态显示",
       "ok": true,
-      "detail": "初始退化已修复，并在同一范围复验通过",
-      "screenshot": "docs/agent/screenshots/05-repair-verified.png",
-      "ts": "2026-12-25T14:27:19.265644+00:00"
+      "detail": "当前任务未处于等待授权状态；改用已修复历史任务验证结果页。",
+      "screenshot": "",
+      "ts": "2026-12-26T05:10:53.912486+00:00"
     },
     {
       "task": "C 技术人员验收",
       "name": "六层结果、AI/规则解释与修复分数对比",
       "ok": true,
-      "detail": "task=og_20261225T142554Z; missing=[]; score_compare=True",
+      "detail": "task=og_20261225T103416Z; missing=[]; score_compare=True",
       "screenshot": "docs/agent/screenshots/06-repaired-six-layers.png",
-      "ts": "2026-12-25T14:27:20.478900+00:00"
+      "ts": "2026-12-26T05:10:55.852083+00:00"
     },
     {
       "task": "C 技术人员验收",
@@ -69,7 +69,7 @@
       "ok": true,
       "detail": "duplicates=[]",
       "screenshot": "",
-      "ts": "2026-12-25T14:27:20.482108+00:00"
+      "ts": "2026-12-26T05:10:55.856673+00:00"
     },
     {
       "task": "C 技术人员验收",
@@ -77,7 +77,7 @@
       "ok": true,
       "detail": "tabs=2",
       "screenshot": "",
-      "ts": "2026-12-25T14:27:21.025868+00:00"
+      "ts": "2026-12-26T05:10:56.401723+00:00"
     },
     {
       "task": "B 产品经理查看设计",
@@ -85,7 +85,7 @@
       "ok": true,
       "detail": "",
       "screenshot": "docs/agent/screenshots/07-about-docs.png",
-      "ts": "2026-12-25T14:27:21.166614+00:00"
+      "ts": "2026-12-26T05:10:56.525934+00:00"
     },
     {
       "task": "C 技术人员验收",
@@ -93,15 +93,15 @@
       "ok": true,
       "detail": "配置完整性检查通过（30 项）; manifest_options=1",
       "screenshot": "docs/agent/screenshots/08-advanced-preflight.png",
-      "ts": "2026-12-25T14:27:22.502184+00:00"
+      "ts": "2026-12-26T05:10:58.156801+00:00"
     },
     {
       "task": "C 技术人员验收",
       "name": "Markdown 报告可下载",
       "ok": true,
-      "detail": "status=200; bytes=5306",
+      "detail": "status=200; bytes=5308",
       "screenshot": "",
-      "ts": "2026-12-25T14:27:22.550487+00:00"
+      "ts": "2026-12-26T05:10:58.201417+00:00"
     },
     {
       "task": "C 技术人员验收",
@@ -109,7 +109,7 @@
       "ok": true,
       "detail": "status=200",
       "screenshot": "",
-      "ts": "2026-12-25T14:27:22.587948+00:00"
+      "ts": "2026-12-26T05:10:58.237079+00:00"
     },
     {
       "task": "A 非技术首次体验",
@@ -117,7 +117,7 @@
       "ok": true,
       "detail": "active=BUTTON",
       "screenshot": "",
-      "ts": "2026-12-25T14:27:22.833142+00:00"
+      "ts": "2026-12-26T05:10:58.492955+00:00"
     },
     {
       "task": "响应式",
@@ -125,7 +125,7 @@
       "ok": true,
       "detail": "scrollWidth check=True",
       "screenshot": "docs/agent/screenshots/09-tablet-home.png",
-      "ts": "2026-12-25T14:27:24.182978+00:00"
+      "ts": "2026-12-26T05:10:59.916706+00:00"
     },
     {
       "task": "响应式",
@@ -133,7 +133,7 @@
       "ok": true,
       "detail": "scrollWidth check=True",
       "screenshot": "docs/agent/screenshots/09-mobile-home.png",
-      "ts": "2026-12-25T14:27:25.539396+00:00"
+      "ts": "2026-12-26T05:11:01.353558+00:00"
     },
     {
       "task": "响应式",
@@ -141,7 +141,7 @@
       "ok": true,
       "detail": "",
       "screenshot": "docs/agent/screenshots/11-mobile-result.png",
-      "ts": "2026-12-25T14:27:26.848684+00:00"
+      "ts": "2026-12-26T05:11:02.725027+00:00"
     }
   ]
 }

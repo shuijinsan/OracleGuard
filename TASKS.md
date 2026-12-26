@@ -45,11 +45,11 @@
 | T202 | P1 | S01 多轮交互矩阵 | DONE | `matrix_service.py`、Web API/UI、`test_agent_web.py` |
 | T203 | P1 | M012 通俗证据卡 | DONE | 业务名称、触发输入、正确/错误行为、影响、建议、来源与折叠技术断言 |
 | T204 | P1 | 六层结果详情页 | DONE | 业务结论、核心指标、问题样本、修复方案、专业证据、报告行动；修复后结论与初始退化分层展示 |
-| T205 | P1 | 首次体验与统一预检编排 | DONE | 一键执行完整性检查→基线试跑→真实验收；高级预检保留；通用文件选择、实时 SSE 仍为 TODO |
+| T205 | P1 | 首次体验与统一预检编排 | DONE | 一键执行完整性检查→基线试跑→真实验收；执行期间自动刷新任务列表状态；通用跨仓库浏览与实时 SSE 仍为后续项 |
 | T206 | P1 | 响应式与可访问性走查 | DONE | 375/768/1440 截图、键盘 Tab 方向键、ARIA、label、焦点样式、日志复制；见 `docs/agent/UX_E2E_REPORT.md` |
 | T207 | P1 | 浏览器 E2E 与截图 | DONE | `e2e/ux_walkthrough.py` + 本机 Edge：完整真实任务 `og_20261225T140546Z` 验收/授权修复/复验，17/17 通过 |
 | T208 | P1 | 统一中文术语映射 | DONE | `terminology.py`、`/api/terminology`、`docs/agent/UI_TERMINOLOGY.md`；后端状态码保持兼容 |
-| T209 | P2 | Manifest 选择与通用文件向导 | PARTIAL | 已提供 `/api/manifests`、版本化配置下拉候选和手动相对路径；跨项目浏览、文件上传与任意授权仓库待后续 |
+| T209 | P2 | Manifest 选择与通用文件向导 | PARTIAL | 已提供 `/api/manifests`、版本化/本地上传配置下拉、JSON 上传校验、手动相对路径和 `/api/repair-candidates` 修复候选选择；跨目录浏览、任意授权仓库切换待后续 |
 | T210 | P2 | AI 修复建议与自动补丁 | TODO | 当前修复仅使用人工预置 S01 候选；AI 生成与自动生成来源仅保留术语，接入后再展示 |
 
 ## 阶段四：Agent 能力与协作接口
@@ -61,7 +61,7 @@
 | T303 | P1 | 预检/验收结构化工具 | PARTIAL | 完整性、运行预检、verify 和证据读取已可由 CLI/Web/服务调用；统一工具接口未完成 |
 | T304 | P1 | 退化证据与修复反馈 | PARTIAL | `repair_task.md`、修复摘要和证据 API 已生成；统一可复制 JSON/Markdown 工具未完成 |
 | T305 | P1 | 事件时间线 | PARTIAL | `events.jsonl` 与 Web 最近事件已覆盖核心状态；统一工具调用事件类型未完成 |
-| T306 | P1 | 预算、超时、终止与恢复 | PARTIAL | 修复轮预算、verify 超时和模型循环上限已有；取消、断点恢复和失败轮重试未完成 |
+| T306 | P1 | 预算、超时、终止与恢复 | PARTIAL | 修复轮预算、verify 超时、模型循环上限和失败诊断“按原配置重试”已有；任务取消、断点恢复和修复轮内一键重试未完成 |
 | T307 | P2 | 合法功能删除的需求变更确认 | TODO | 需新增需求变更 fixture 和人工范围确认流程 |
 | T308 | P2 | 通用结构化 JSON 质量门禁 | PARTIAL | CLI 退出码、`verify_result.json`、报告 JSON 和 CI 可复用；独立门禁 schema 文档/Hook 未完成 |
 

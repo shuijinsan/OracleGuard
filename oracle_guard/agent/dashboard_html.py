@@ -236,6 +236,10 @@ details.disclosure>summary{cursor:pointer;font-weight:750}
       <input class="txt" id="manifestInput" type="text" list="manifestOptions" value="results/verification_manifests/S01_natural_list.json" placeholder="选择或填写仓库内相对路径" />
       <datalist id="manifestOptions"></datalist>
       <p class="hint" id="manifestHint">内置 S01 配置绑定基准程序、修改前后测试与冻结错误样本；也可填写其他已版本化配置的仓库相对路径。</p>
+      <label class="fld" for="manifestFile">上传本地 Manifest（可选）</label>
+      <input class="txt" id="manifestFile" type="file" accept=".json,application/json" />
+      <div style="margin:8px 0 4px"><button class="btn sm" id="uploadManifestBtn" type="button" onclick="uploadManifest()">上传并选择该配置</button></div>
+      <p class="hint">上传只保存到本仓库 <code>agent_uploads/manifests/</code>；Manifest 内引用的测试、基准程序和变异样本仍须位于当前仓库并通过完整性检查。</p>
       <label class="fld" for="providerSel">结果分析方式</label>
       <select id="providerSel">
         <option value="deterministic">本地规则分析（零 Token）</option>
@@ -251,7 +255,7 @@ details.disclosure>summary{cursor:pointer;font-weight:750}
       <div id="formHint" class="hint" style="margin-top:10px" aria-live="polite"></div>
       <details class="disclosure">
         <summary>高级设置与配置来源</summary>
-        <p class="hint" style="margin-top:8px">验收配置由 <code>oracle_guard freeze</code> 与版本化 Manifest 生成，记录文件字节哈希、目标函数哈希、T0/T1 与冻结变异绑定。通用项目的可视化文件选择向导由后续版本提供；当前可直接填写仓库内相对路径。</p>
+        <p class="hint" style="margin-top:8px">验收配置由 <code>oracle_guard freeze</code> 与版本化 Manifest 生成，记录文件字节哈希、目标函数哈希、T0/T1 与冻结变异绑定。当前支持版本化配置下拉、仓库相对路径和本地 JSON 上传；跨仓库浏览与任意授权仓库切换仍需在启动服务时指定目标仓库。</p>
       </details>
     </div>
     <div id="verifyResult" class="card" style="min-height:300px">
@@ -319,6 +323,9 @@ const FRIENDLY={M012:{feature:"列表自然语言格式化",name:"两个元素�
 const FEATURE_NAMES={natural_list:"列表自然语言格式化",ShippingCalc:"运费计算"};
 let runs=[],currentId=null,detailData=null,busy=false;
 let matrixState={key:"initial",filter:"ALL",q:""},evidenceToken=0,detailToken=0;
+let repairCandidates=[],runListTimer=null;
+const DEFAULT_REPAIR_FILE="fixtures/repairs/S01_M012_repaired_candidate.py";
+const DEFAULT_MANIFEST="results/verification_manifests/S01_natural_list.json";
 
 function T(group,key){return (TERMS[group]&&TERMS[group][key])||(FALLBACK[group]&&FALLBACK[group][key])||key}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -345,6 +352,25 @@ async function withBusy(btn,pending,fn){
  if(busy){toast("当前有验收任务正在执行，请等待完成。",false);return}
  busy=true;const old=btn?btn.textContent:"";if(btn){btn.disabled=true;if(pending)btn.textContent=pending}
  try{return await fn()}finally{busy=false;if(btn){btn.disabled=false;btn.textContent=old}}
+}
+function stopRunListPolling(){if(runListTimer){clearInterval(runListTimer);runListTimer=null}}
+function startRunListPolling(){
+ stopRunListPolling();
+ runListTimer=setInterval(async()=>{
+  try{runs=await api("/api/runs");renderRunList()}catch(e){/* 轮询失败不打断主请求 */}
+ },1200);
+}
+async function submitDiagnosis(payload){
+ startRunListPolling();
+ try{
+  return await api("/api/diagnose",{method:"POST",body:JSON.stringify(payload)});
+ }finally{
+  stopRunListPolling();
+ }
+}
+function repairCandidateOptions(){
+ const items=repairCandidates.length?repairCandidates:[{path:DEFAULT_REPAIR_FILE,name:"S01_M012_repaired_candidate.py"}];
+ return items.map(x=>`<option value="${esc(x.path)}" ${x.path===DEFAULT_REPAIR_FILE?"selected":""}>${esc(x.name)}</option>`).join("");
 }
 function toneDecision(d){if(d==="REGRESSION")return "red";if(d==="NO_OBSERVED_REGRESSION")return "green";if(d==="INCONCLUSIVE")return "amber";return "gray"}
 function toneTask(s){if(["REPAIR_VERIFIED","COMPLETED"].includes(s))return "green";if(["REGRESSION","AWAITING_REPAIR_AUTHORIZATION","FAILED","REPAIR_BUDGET_EXHAUSTED"].includes(s))return "red";if(["REPAIR_RUNNING","VERIFYING","ANALYZING_EVIDENCE"].includes(s))return "blue";if(["NEEDS_HUMAN"].includes(s))return "amber";return "gray"}
@@ -552,7 +578,9 @@ function repairHtml(d){
     <div class="k">证据保留</div><div>授权记录、diff、派生 Manifest、pytest 输出与逐项结果写入 repairs/round_n/</div>
     <div class="k">复验范围</div><div>同一基准程序、同一 T0、同一冻结变异集与 expected IDs</div>
    </div>
-   <details class="disclosure"><summary>预览具体修改内容（Diff）</summary><pre class="code" id="repairDiffPreview">正在读取候选差异…</pre></details>
+   <label class="fld" for="repairFileSel">授权使用的修复候选</label>
+   <select class="txt" id="repairFileSel">${repairCandidateOptions()}</select>
+   <details class="disclosure"><summary>预览具体修改内容（Diff）</summary><pre class="code" id="repairDiffPreview">授权后将生成完整差异；当前候选为内置 S01 修复文件。</pre></details>
    <label class="checkrow"><input type="checkbox" id="authConfirm" onchange="document.getElementById('repairBtn').disabled=!this.checked"/><span>我已查看修复方案与影响范围，授权在本地执行该测试候选并进行同范围复验。</span></label>
    <label class="fld" for="authBy">授权人</label><input class="txt" id="authBy" value="web-local-user" style="max-width:280px"/>
    <label class="fld" for="authNote">授权说明</label><input class="txt" id="authNote" value="通过验收台授权恢复 M012 对应测试覆盖"/>
@@ -609,11 +637,13 @@ function evidenceLayerHtml(d){
 }
 function actionsHtml(){
  const id=currentId;if(!id)return "";
+ const t=detailData.task||{};
  return `<div class="layer"><div class="layer-h"><span class="idx">6</span><h3>报告与后续行动</h3></div>
  <div class="flow">
   <a class="btn sm" href="/api/runs/${encodeURIComponent(id)}/report?format=md">下载 Markdown 报告</a>
   <a class="btn sm" href="/api/runs/${encodeURIComponent(id)}/report?format=json">下载 JSON 证据</a>
   <button class="btn sm" onclick="copyFeedback()">复制修复工单</button>
+  ${t.status==="FAILED"?'<button class="btn sm primary" id="retryDiagnoseBtn" onclick="retryDiagnose()">按原配置重试</button>':""}
   <button class="btn sm" onclick="showView('verify');diagnose()">按当前配置重新验收</button>
   <button class="btn sm" onclick="showView('runs')">查看全部任务</button>
  </div></div>`;
@@ -636,15 +666,25 @@ async function copyText(text){try{await navigator.clipboard.writeText(text);toas
 function copyFeedback(){const md=detailData?.repair_task_markdown||"";if(!md){toast("当前任务暂无修复工单",false);return}copyText(md)}
 
 async function diagnose(){
- const btn=$("diagnoseBtn"),hint=$("formHint");
+ const btn=$("diagnoseBtn"),hint=$("formHint"),result=$("verifyResult");
  await withBusy(btn,"验收执行中，约 40–60 秒…",async()=>{
-  hint.textContent="正在执行 Core 验收，请等待真实子进程完成…";
+  hint.style.color="";hint.textContent="正在执行 Core 验收，任务状态会在左侧记录中自动刷新…";
+  if(result)result.innerHTML='<h2>验收结果</h2><div class="empty-hint hint">Core 正在同一冻结范围内执行真实测试，请等待完成。</div>';
   try{
-   const s=await api("/api/diagnose",{method:"POST",body:JSON.stringify({manifest:$("manifestInput").value,provider:$("providerSel").value,request:$("requestInput").value})});
+   const s=await submitDiagnosis({manifest:$("manifestInput").value,provider:$("providerSel").value,request:$("requestInput").value});
    hint.textContent="验收结束："+(T("task_status",s.status)||s.status);
    await loadRuns(s.task_id);showView("verify");
-  }catch(e){hint.textContent="";toast(e.message,false)}
+  }catch(e){hint.textContent="";if(result)result.innerHTML="";toast(e.message,false)}
  });
+}
+async function retryDiagnose(){
+ const t=detailData?.task;
+ if(!t){toast("当前任务缺少可重试的配置",false);return}
+ showView("verify");
+ $("manifestInput").value=t.manifest_path||DEFAULT_MANIFEST;
+ $("providerSel").value=["deterministic","deepseek"].includes(t.provider)?t.provider:"deterministic";
+ $("requestInput").value=t.request||"";
+ await diagnose();
 }
 async function preflightOnly(){await simpleCheck($("advPreflightBtn"),"正在检查配置完整性…","/api/preflight",{manifest:$("manifestInput").value},"配置完整性检查通过")}
 async function runtimeOnly(){await simpleCheck($("advRuntimeBtn"),"正在基准程序上试跑 T0/T1…","/api/runtime-preflight",{manifest:$("manifestInput").value},"基线试跑通过")}
@@ -667,7 +707,7 @@ async function runGuided(){
    const rt=await api("/api/runtime-preflight",{method:"POST",body:JSON.stringify({manifest:"results/verification_manifests/S01_natural_list.json"})});
    if(!rt.ok)throw new Error("基线试跑发现待修正项");
    setGuided(["done","done","active"]);
-   const s=await api("/api/diagnose",{method:"POST",body:JSON.stringify({manifest:"results/verification_manifests/S01_natural_list.json",provider:"deterministic",request:"一键体验：确认列表测试维护后 M012 检出能力"})});
+   const s=await submitDiagnosis({manifest:DEFAULT_MANIFEST,provider:"deterministic",request:"一键体验：确认列表测试维护后 M012 检出能力"});
    setGuided(["done","done","done"]);
    out.innerHTML=`<div class="verdict ${toneDecision(s.core_decision)}"><h3>${esc(T("decision",s.core_decision)||s.core_decision||"验收结束")}</h3><p>任务 ${esc(s.task_id)} 已生成，正在打开六层结果页。</p></div>`;
    await loadRuns(s.task_id);showView("verify");
@@ -677,13 +717,15 @@ async function runGuided(){
 async function repairRun(){
  const btn=$("repairBtn");
  await withBusy(btn,"修复复验中，约 40–60 秒…",async()=>{
-  $("repairHint").textContent="正在授权范围内复跑同一验收契约…";
+  $("repairHint").textContent="正在授权范围内复跑同一验收契约，任务状态会自动刷新…";
+  startRunListPolling();
   try{
-   const r=await api(`/api/runs/${encodeURIComponent(currentId)}/repair`,{method:"POST",body:JSON.stringify({authorized_by:$("authBy").value,authorization_note:$("authNote").value,authorize:true})});
+   const r=await api(`/api/runs/${encodeURIComponent(currentId)}/repair`,{method:"POST",body:JSON.stringify({authorized_by:$("authBy").value,authorization_note:$("authNote").value,authorize:true,repaired_file:$("repairFileSel")?.value||DEFAULT_REPAIR_FILE})});
    $("repairHint").textContent="复验结束："+(T("task_status",r.status)||r.status);
    toast(r.status==="REPAIR_VERIFIED"?"修复复验完成，丢失集合为空。":"修复轮结束："+r.status,r.status==="REPAIR_VERIFIED");
    await selectRun(currentId);
   }catch(e){$("repairHint").textContent="";toast(e.message,false)}
+  finally{stopRunListPolling()}
  });
 }
 function startTutorial(){[1,2,3,4].forEach(i=>$("tstep"+i)?.classList.remove("active"));$("tstep1")?.classList.add("done")}
@@ -694,13 +736,36 @@ async function loadManifests(){
  try{
   const data=await api("/api/manifests");const ms=data.manifests||[];
   const list=$("manifestOptions");if(!list)return;
-  list.innerHTML=ms.map(m=>`<option value="${esc(m.path)}">${esc(m.function||m.name)} · ${m.expected_count} 个样本</option>`).join("");
+  list.innerHTML=ms.map(m=>`<option value="${esc(m.path)}">${esc(m.function||m.name)} · ${m.expected_count} 个样本 · ${m.source==="uploaded"?"本地上传":"版本化"}</option>`).join("");
   const input=$("manifestInput"),hint=$("manifestHint");
   const update=()=>{const m=ms.find(x=>x.path===input.value.trim());
    if(m&&hint)hint.textContent=`${m.function||m.name}：${m.expected_count} 个冻结样本，T0/T1 绑定${m.has_t0&&m.has_t1?"完整":"待核对"}。${m.note||""}`;
   };
-  input.addEventListener("change",update);update();
+  if(input&&!input.dataset.bound){input.addEventListener("change",update);input.dataset.bound="1"}
+  update();
  }catch(e){/* 手动路径仍可使用 */}
+}
+async function uploadManifest(){
+ const fileInput=$("manifestFile"),btn=$("uploadManifestBtn"),hint=$("manifestHint");
+ const file=fileInput?.files?.[0];
+ if(!file){toast("请先选择 .json 格式的 Manifest 文件",false);return}
+ if(file.size>900000){toast("当前上传上限约 900KB，请先精简 Manifest",false);return}
+ const old=btn.textContent;btn.disabled=true;btn.textContent="上传校验中…";
+ try{
+  const content=await file.text();
+  const r=await api("/api/manifests/upload",{method:"POST",body:JSON.stringify({filename:file.name,content})});
+  await loadManifests();
+  const input=$("manifestInput");input.value=r.manifest.path;
+  input.dispatchEvent(new Event("change"));
+  if(hint)hint.textContent=`已上传 ${r.manifest.name}：${r.manifest.expected_count} 个样本；执行前请先做配置完整性检查。`;
+  fileInput.value="";
+  toast("Manifest 已上传并选中");
+ }catch(e){toast(e.message,false)}
+ finally{btn.disabled=false;btn.textContent=old}
+}
+async function loadRepairCandidates(){
+ try{const data=await api("/api/repair-candidates");repairCandidates=data.candidates||[]}
+ catch(e){repairCandidates=[]}
 }
 document.querySelector(".navtabs").addEventListener("keydown",e=>{
  const tabs=[...document.querySelectorAll(".navtabs [role=tab]")];
@@ -715,7 +780,7 @@ document.querySelector(".navtabs").addEventListener("keydown",e=>{
  e.preventDefault();tabs[j].focus();tabs[j].click();
 });
 (async function init(){
- loadTerms();loadManifests();
+ await Promise.all([loadTerms(),loadManifests(),loadRepairCandidates()]);
  try{
   await loadRuns();
   const params=new URLSearchParams(location.search);

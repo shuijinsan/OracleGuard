@@ -54,6 +54,9 @@ def test_dashboard_health_and_empty_runs(client):
     assert status == 200
     assert "OracleGuard Agent" in html
     assert "text/html" in content_type
+    assert "/api/manifests/upload" in html
+    assert "/api/repair-candidates" in html
+    assert "retryDiagnose" in html
 
     status, _, body = _get(base, "/api/runs")
     assert status == 200
@@ -99,6 +102,76 @@ def test_manifest_list_reports_versioned_configs(client):
             "has_t0": True,
             "has_t1": True,
             "note": "demo",
+            "source": "versioned",
+        }
+    ]
+
+
+def test_manifest_upload_validates_json_and_lists_uploaded_file(client):
+    base, repo = client
+    payload = {
+        "filename": "custom-manifest.json",
+        "content": json.dumps(
+            {
+                "function": "custom",
+                "expected_mutant_ids": ["M001"],
+                "tests": {"t0": "t0.py", "t1": "t1.py"},
+            }
+        ),
+    }
+
+    status, body = _post(base, "/api/manifests/upload", payload)
+
+    assert status == 200
+    manifest = body["manifest"]
+    assert manifest["source"] == "uploaded"
+    assert manifest["path"].startswith("agent_uploads/manifests/")
+    assert manifest["expected_count"] == 1
+    assert (repo / manifest["path"]).is_file()
+
+    status, _, list_body = _get(base, "/api/manifests")
+    assert status == 200
+    paths = [item["path"] for item in json.loads(list_body)["manifests"]]
+    assert manifest["path"] in paths
+
+
+def test_manifest_upload_rejects_invalid_json_and_unsafe_name(client):
+    base, _ = client
+
+    status, body = _post(
+        base,
+        "/api/manifests/upload",
+        {"filename": "bad.json", "content": "{not json"},
+    )
+    assert status == 400
+    assert "invalid JSON" in body["error"]
+
+    status, body = _post(
+        base,
+        "/api/manifests/upload",
+        {"filename": "bad.txt", "content": "{}"},
+    )
+    assert status == 400
+    assert ".json" in body["error"]
+
+
+def test_repair_candidate_list_only_returns_python_files(client):
+    base, repo = client
+    folder = repo / "fixtures" / "repairs"
+    folder.mkdir(parents=True)
+    (folder / "S01_repair.py").write_text("# candidate\n", encoding="utf-8")
+    (folder / "notes.txt").write_text("not code", encoding="utf-8")
+
+    status, _, body = _get(base, "/api/repair-candidates")
+
+    assert status == 200
+    candidates = json.loads(body)["candidates"]
+    expected_size = (folder / "S01_repair.py").stat().st_size
+    assert candidates == [
+        {
+            "path": "fixtures/repairs/S01_repair.py",
+            "name": "S01_repair.py",
+            "size": expected_size,
         }
     ]
 

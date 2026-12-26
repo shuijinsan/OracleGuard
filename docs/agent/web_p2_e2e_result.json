@@ -1,0 +1,28 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "上传 Manifest 后自动选中",
+      "ok": true,
+      "detail": "agent_uploads/manifests/20261226T051035Z_ee679d46_upload-manifest.json",
+      "screenshot": "docs\\agent\\screenshots\\12-manifest-upload.png",
+      "ts": "2026-12-26T05:10:35.653367+00:00"
+    },
+    {
+      "name": "授权修复面板加载候选文件",
+      "ok": true,
+      "detail": "options=1; selected=fixtures/repairs/S01_M012_repaired_candidate.py",
+      "screenshot": "",
+      "ts": "2026-12-26T05:10:35.900948+00:00"
+    },
+    {
+      "name": "失败任务显示按原配置重试",
+      "ok": true,
+      "detail": "按原配置重试",
+      "screenshot": "docs\\agent\\screenshots\\13-retry-and-candidates.png",
+      "ts": "2026-12-26T05:10:36.058940+00:00"
+    }
+  ],
+  "console_errors": [],
+  "ts": "2026-12-26T05:10:39.524245+00:00"
+}
