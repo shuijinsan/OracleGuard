@@ -105,7 +105,7 @@
 | A006 | P0 | MCP Server 与真实 Client 验证 | DONE | 安装并验证 `mcp==2.4.1`、`pydantic==2.14.4`；新增 `mcp_server/`，通过统一工具层暴露 7 个只读工具、2 个 Resources 和诊断 Prompt，提供 stdio 入口与 Client 配置示例；新增 2 项协议/真实子进程测试，全量 132 项通过、`pip check` 无冲突。未暴露补丁应用或修复执行工具 |
 | A007 | P0 | 基础 Agent Eval 与网页轨迹 | PARTIAL | 已新增离线行为评测集、路由/轨迹策略/工具安全指标、`oracleguard-eval` 入口、任务轨迹聚合 API 与专业轨迹面板；新增图任务运行时，将 supervisor/node 事件一次性追加到 `events.jsonl`（已修双写）、span 追加到 `trace.jsonl`，轨迹页读取修复轮 Reviewer 审计；Web 授权修复入口已切换到图运行时并落 SQLite checkpoint；全量 144 项通过，HTTP+真实 Core 端到端 10/10。真实模型 Eval 与浏览器轨迹验收仍待做 |
 | A008 | P1 | RAG、长期记忆、SQLite 恢复与异步 Job | PARTIAL | 已完成三片：①修复链任务级 SQLite checkpoint（跨 HTTP 请求 `invoke`/`resume`，硬终态与哈希不一致拒绝）；②单机异步 Job（持久化记录、幂等键、协作取消、失败记录、重启后 `INTERRUPTED`，真实 HTTP+Core 9/9）；③跨任务记忆与检索对照（`agent/knowledge`：三级证据、任务审计 harvest、BM25 与结构化混合检索、`GET /api/knowledge`、离线 none/keyword/hybrid 对照；本数据集 keyword 已饱和，无证据支持向量检索）。仍待做：Job 自动续跑、记忆压缩、规模变大后的向量检索对照 |
-| A009 | P1 | FastAPI/SSE、Docker Compose 与完整 Eval 工作台 | PARTIAL | 已用标准库实现 `GET /api/streams/tasks/<id>`（SSE 事件流，`since` 断点、终态收尾、超时收尾），4 项测试 + 真实任务 20 事件回放通过；未迁移 FastAPI、未写 Docker/Compose（本机无 Docker，无法验证）、完整 Eval 工作台未开始 |
+| A009 | P1 | FastAPI/SSE、Docker Compose 与完整 Eval 工作台 | PARTIAL | 已用标准库实现 `GET /api/streams/tasks/<id>`（SSE，`since` 断点、终态/超时收尾，4 项测试 + 真实任务 20 事件回放），仪表盘新增“后台任务”页（提交、列表、状态、EventSource 实时事件，浏览器 E2E 7/7、截图 `14-jobs-panel.png`）；未迁移 FastAPI、未写 Docker/Compose（本机无 Docker，无法验证）、完整 Eval 工作台未开始、任务详情页仍轮询 |
 | A010 | P2 | A2A、Redis/Celery、多模型路由与分布式部署 | TODO | 以真实协议、多 Worker 和资源测试作为验收依据 |
 
 ## 仍需授权或后续决策

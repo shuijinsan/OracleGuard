@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-26 SSE 任务事件流（1.17）
-> 当前阶段：**Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、轨迹面板、Web 授权修复走图运行时（SQLite checkpoint）、单机异步 Job、跨任务记忆与检索对照、SSE 任务事件流；全量 163 项测试通过、HTTP+真实 Core 端到端 10/10、Job 冒烟 9/9、SSE 真实回放 20 事件通过；前端接 SSE、Docker Compose、完整 Eval 工作台、自动续跑与真实模型动态补丁待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
+> 最后更新：2026-12-26 后台任务面板与 SSE 前端接入（1.18）
+> 当前阶段：**Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、轨迹面板、Web 授权修复走图运行时（SQLite checkpoint）、单机异步 Job、跨任务记忆与检索对照、SSE 任务事件流、后台任务面板；全量 163 项测试通过、HTTP+真实 Core 端到端 10/10、Job 冒烟 9/9、SSE 真实回放 20 事件通过；Docker Compose、完整 Eval 工作台、自动续跑与真实模型动态补丁待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
 > 分支：`agent-mvp`
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -130,6 +130,14 @@
 - 仍是标准库实现，没有迁移 FastAPI：单机 loopback、无认证、无并发压测数据，暂不引入 Web 框架依赖。
 - 验证：新增 `tests/test_agent_web_stream.py` 4 项（重放并在终态收尾、`since` 断点、无终态时超时收尾、未知任务 404），全量 `pytest -q tests` 163 项通过；真实任务 `og_20261226T080619Z` 通过 SSE 回放 20 条事件 + `end` 帧（`status=REPAIR_VERIFIED`）。
 - 未完成边界：仪表盘前端仍在轮询，未接 `EventSource`；Dockerfile/Compose 未做（本机无 Docker，写了也无法验证，按“不交付未验证产物”原则暂缓）；完整 Eval 工作台未开始。
+
+## 1.18 后台任务面板与 SSE 前端接入（2026-12-26，A009 slice 2）
+
+- 仪表盘新增“后台任务”页：填写 Manifest / 本次目标 / 幂等键即可把长验收提交到 `POST /api/jobs`，左侧列出最近任务（状态、类型、关联验收任务、时间），右侧显示任务状态与关联验收任务链接，并用 `EventSource` 订阅 `GET /api/streams/tasks/<id>` 实时追加事件（单条截断 140 字符，保留最近 40 条）。
+- 任务进入终态后停止轮询并同步刷新任务列表与“任务记录”，避免列表状态残留 `RUNNING`。
+- 术语复用：任务状态的内部枚举经既有 `terminology` 映射显示为业务中文（如 `AWAITING_REPAIR_AUTHORIZATION` → “等待确认修复方案”）。
+- 验证：新增 `e2e/jobs_panel_walkthrough.py`（Playwright + 本机 Edge，headless）：打开“后台任务”页、真实提交一次后台验收、等待 `SUCCEEDED`、校验关联任务链接与 SSE 事件 ≥3 条、截图 `docs/agent/screenshots/14-jobs-panel.png`、断言无控制台错误，7/7 通过（任务 `og_20261226T083108Z`）；Dashboard 内嵌 JS 通过 `node --check`；全量 `pytest -q tests` 163 项通过。
+- 未完成边界：任务详情页（“任务记录”）仍走轮询，未统一到 SSE；“后台任务”页只支持 `diagnose` 类 Job，修复类仍走同步 HTTP。
 
 ## 2. 已验证基线与 M1 结果
 

@@ -144,6 +144,7 @@ details.disclosure>summary{cursor:pointer;font-weight:750}
     <button role="tab" id="tab-quick" aria-controls="view-quick" aria-selected="false" onclick="showView('quick')">快速体验</button>
     <button role="tab" id="tab-verify" aria-controls="view-verify" aria-selected="false" onclick="showView('verify')">质量验收</button>
     <button role="tab" id="tab-runs" aria-controls="view-runs" aria-selected="false" onclick="showView('runs')">任务记录</button>
+    <button role="tab" id="tab-jobs" aria-controls="view-jobs" aria-selected="false" onclick="showView('jobs')">后台任务</button>
     <button role="tab" id="tab-about" aria-controls="view-about" aria-selected="false" onclick="showView('about')">原理与评估</button>
   </div>
 </nav>
@@ -278,6 +279,44 @@ details.disclosure>summary{cursor:pointer;font-weight:750}
   </div>
 </section>
 
+<section id="view-jobs" class="view" role="tabpanel" aria-labelledby="tab-jobs">
+  <div class="card">
+    <h2>后台任务：长验收不占用当前页面</h2>
+    <p class="muted">验收和修复复验需要启动真实 Python 子进程，通常要几十秒。后台任务把这类长任务放到本机线程池执行，页面只读取状态与事件；同一幂等键的重复提交会复用原任务，不会重复执行一次验收。</p>
+    <p class="hint">证据边界：这是单机线程池，不是分布式队列；运行中取消只记录请求，不会强杀已经启动的验收子进程；进程重启后残留任务标记为 INTERRUPTED，需要重跑或从任务 checkpoint 继续。</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">
+      <div>
+        <label class="fld" for="jobManifest">验收配置文件（Manifest）</label>
+        <input class="txt" id="jobManifest" type="text" value="results/verification_manifests/S01_natural_list.json" />
+      </div>
+      <div>
+        <label class="fld" for="jobRequest">本次目标（可选）</label>
+        <input class="txt" id="jobRequest" type="text" placeholder="AI 修改测试后确认关键边界仍被检出" />
+      </div>
+      <div>
+        <label class="fld" for="jobIdem">幂等键（可选）</label>
+        <input class="txt" id="jobIdem" type="text" placeholder="同一键重复提交会复用已有任务" />
+      </div>
+    </div>
+    <div class="hero-actions" style="margin-top:12px">
+      <button class="btn primary" onclick="submitJob()">后台运行验收</button>
+      <button class="btn" onclick="loadJobs()">刷新任务列表</button>
+    </div>
+  </div>
+  <div class="work-grid" style="margin-top:16px">
+    <div class="card" style="align-self:start">
+      <h2>最近后台任务</h2>
+      <div id="jobList"><p class="hint">后台任务会显示在这里。</p></div>
+    </div>
+    <div class="card" style="min-height:300px">
+      <h2>任务状态</h2>
+      <div id="jobDetail" class="hint">选择左侧任务查看状态、关联验收任务和实时事件。</div>
+      <h3 style="margin-top:16px">实时事件（SSE）</h3>
+      <ul id="jobEvents" class="hint"><li>等待事件…</li></ul>
+    </div>
+  </div>
+</section>
+
 <section id="view-about" class="view" role="tabpanel" aria-labelledby="tab-about">
   <div class="card">
     <h2>原理、评估与项目文档</h2>
@@ -341,6 +380,7 @@ function showView(name,opts={}){
  if(name==="verify"||name==="runs"){
   if(detailData)renderActiveDetail();else if(name==="runs")renderRunList();
  }
+ if(name==="jobs")loadJobs();
 }
 async function api(path,options){
  const r=await fetch(path,{headers:{"Content-Type":"application/json"},...options});
@@ -759,7 +799,66 @@ async function repairRun(){
  });
 }
 function startTutorial(){[1,2,3,4].forEach(i=>$("tstep"+i)?.classList.remove("active"));$("tstep1")?.classList.add("done")}
-const VIEWS=["home","quick","verify","runs","about"];
+let jobs=[],jobTimer=null,jobStream=null,jobStreamTask=null,jobEvents=[];
+function toneJob(s){return s==="SUCCEEDED"?"green":["FAILED","CANCELLED","INTERRUPTED"].includes(s)?"red":s==="RUNNING"?"blue":"gray"}
+async function loadJobs(){try{jobs=(await api("/api/jobs")).jobs||[];renderJobs()}catch(e){toast("读取后台任务失败："+e.message,false)}}
+function renderJobs(){
+ const box=$("jobList");if(!box)return;
+ if(!jobs.length){box.innerHTML='<p class="hint">还没有后台任务。填写验收配置后点击“后台运行验收”。</p>';return}
+ box.innerHTML=jobs.map(j=>`<button class="run-item" onclick="watchJob('${esc(j.job_id)}')">
+  <div class="id">${esc(j.job_id)}</div>
+  <div class="meta"><span class="pill ${toneJob(j.status)}">${esc(j.status)}</span><span>${esc(j.kind)}</span></div>
+  <div class="meta"><span>验收任务：${esc(j.task_id||"—")}</span><span>${esc((j.created_at||"").replace("T"," ").slice(0,16))}</span></div>
+ </button>`).join("");
+}
+async function submitJob(){
+ const manifest=(($("jobManifest")&&$("jobManifest").value)||DEFAULT_MANIFEST).trim();
+ const body={manifest,request:(($("jobRequest")&&$("jobRequest").value)||"后台验收任务").trim(),provider:"deterministic",timeout_s:300};
+ const key=(($("jobIdem")&&$("jobIdem").value)||"").trim();if(key)body.idempotency_key=key;
+ try{
+  const job=await api("/api/jobs",{method:"POST",body:JSON.stringify(body)});
+  toast(job.reused?"同一幂等键已存在，复用原后台任务":"后台任务已提交",true);
+  await loadJobs();watchJob(job.job_id);
+ }catch(e){toast("提交失败："+e.message,false)}
+}
+function stopJobWatch(){if(jobTimer){clearInterval(jobTimer);jobTimer=null}if(jobStream){jobStream.close();jobStream=null}jobStreamTask=null}
+function attachTaskStream(taskId){
+ if(jobStreamTask===taskId&&jobStream)return;
+ if(jobStream){jobStream.close();jobStream=null}
+ jobStreamTask=taskId;jobEvents=[];renderJobEvents();
+ try{
+  const src=new EventSource("/api/streams/tasks/"+encodeURIComponent(taskId)+"?timeout_s=20");
+  jobStream=src;
+  src.onmessage=ev=>{try{const frame=JSON.parse(ev.data);jobEvents.push(frame.event);if(jobEvents.length>40)jobEvents.shift();renderJobEvents()}catch(e){}};
+  src.addEventListener("end",()=>{src.close();if(jobStream===src)jobStream=null});
+  src.onerror=()=>{src.close();if(jobStream===src)jobStream=null};
+ }catch(e){jobStream=null}
+}
+function renderJobEvents(){
+ const box=$("jobEvents");if(!box)return;
+ box.innerHTML=jobEvents.length?jobEvents.map(e=>{const raw=JSON.stringify(e.data||{});const body=raw.length>140?raw.slice(0,140)+"…":raw;return `<li><code>${esc(e.type)}</code> ${esc(body)}</li>`}).join(""):'<li>等待事件…</li>';
+}
+async function watchJob(jobId){
+ const box=$("jobDetail");if(!box)return;
+ stopJobWatch();
+ box.innerHTML='<p class="hint">正在读取后台任务…</p>';
+ const tick=async()=>{
+  try{
+   const job=await api("/api/jobs/"+encodeURIComponent(jobId));
+   box.innerHTML=`<div class="kv"><div><span class="k">任务编号</span><span class="v">${esc(job.job_id)}</span></div>
+    <div><span class="k">状态</span><span class="v"><span class="pill ${toneJob(job.status)}">${esc(job.status)}</span></span></div>
+    <div><span class="k">关联验收任务</span><span class="v">${job.task_id?`<a href="#runs" onclick="selectRun('${esc(job.task_id)}')">${esc(job.task_id)}</a>`:"—"}</span></div>
+    <div><span class="k">幂等键</span><span class="v">${esc(job.idempotency_key||"—")}</span></div>
+    <div><span class="k">开始 / 结束</span><span class="v">${esc((job.started_at||"—").slice(11,19))} / ${esc((job.finished_at||"—").slice(11,19))}</span></div>
+    <div><span class="k">验收任务状态</span><span class="v">${esc(T("task_status",job.note)||job.note||job.error||"—")}</span></div></div>`;
+   if(job.task_id)attachTaskStream(job.task_id);
+   if(["SUCCEEDED","FAILED","CANCELLED","INTERRUPTED"].includes(job.status)){if(jobTimer){clearInterval(jobTimer);jobTimer=null}loadJobs().catch(()=>{});loadRuns().catch(()=>{})}
+  }catch(e){box.innerHTML='<p class="hint">读取失败：'+esc(e.message)+'</p>';if(jobTimer){clearInterval(jobTimer);jobTimer=null}}
+ };
+ await tick();
+ if(!jobTimer)jobTimer=setInterval(tick,1500);
+}
+const VIEWS=["home","quick","verify","runs","jobs","about"];
 function routeFromHash(){const h=(location.hash||"#home").slice(1).split("?")[0];return VIEWS.includes(h)?h:"home"}
 window.addEventListener("hashchange",()=>showView(routeFromHash(),{fromHash:true}));
 async function loadManifests(){
