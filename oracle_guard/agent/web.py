@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -21,6 +22,7 @@ from .contracts import ExecutionBudget, TaskStatus
 from .diagnosis_agent import ProviderConfigurationError
 from .evaluation import build_task_trajectory
 from .graph.web_repair import run_authorized_repair_via_graph
+from .jobs import JobNotFound, JobRunner
 from .guard_tools import AgentToolError, resolve_within
 from .matrix_service import get_matrix_evidence, task_matrices
 from .repair_service import apply_authorized_repair
@@ -296,6 +298,23 @@ def diagnose(repo: Path, body: dict[str, Any]) -> dict[str, Any]:
     return state.model_dump(mode="json")
 
 
+_JOB_RUNNERS: dict[str, JobRunner] = {}
+_JOB_LOCK = threading.Lock()
+
+
+def job_runner(repo: Path) -> JobRunner:
+    """Return the process-wide background job runner for one repository."""
+
+    key = str(repo)
+    with _JOB_LOCK:
+        runner = _JOB_RUNNERS.get(key)
+        if runner is None:
+            runner = JobRunner(repo, worker=lambda payload: diagnose(repo, payload))
+            runner.recover()
+            _JOB_RUNNERS[key] = runner
+        return runner
+
+
 def repair(repo: Path, task_id: str, body: dict[str, Any]) -> dict[str, Any]:
     task_dir = _task_dir(repo, task_id)
     if body.get("authorize") is not True:
@@ -389,6 +408,10 @@ def make_handler(repo: Path):
                     self._send_json(200, {"manifests": list_manifests(repo)})
                 elif path == "/api/repair-candidates":
                     self._send_json(200, {"candidates": list_repair_candidates(repo)})
+                elif path == "/api/jobs":
+                    self._send_json(200, {"jobs": job_runner(repo).list()})
+                elif job_match := re.fullmatch(r"/api/jobs/([A-Za-z0-9_-]+)", path):
+                    self._send_json(200, job_runner(repo).get(job_match.group(1)))
                 elif report_match := re.fullmatch(
                     r"/api/runs/([A-Za-z0-9_-]+)/report", path
                 ):
@@ -425,6 +448,8 @@ def make_handler(repo: Path):
                     self._send_json(404, {"error": "not found"})
             except HttpError as exc:
                 self._send_json(exc.status, {"error": str(exc)})
+            except JobNotFound as exc:
+                self._send_json(404, {"error": f"job not found: {exc}"})
             except AgentToolError as exc:
                 self._send_json(400, {"error": str(exc)})
             except Exception as exc:  # noqa: BLE001 - local API boundary
@@ -445,6 +470,16 @@ def make_handler(repo: Path):
                     self._send_json(200, runtime_preflight_api(repo, body))
                 elif match := re.fullmatch(r"/api/runs/([A-Za-z0-9_-]+)/repair", path):
                     self._send_json(200, repair(repo, match.group(1), body))
+                elif path == "/api/jobs":
+                    if not str(body.get("manifest") or "").strip():
+                        raise HttpError(400, "manifest is required for a background diagnosis job")
+                    record = job_runner(repo).submit(
+                        kind="diagnose",
+                        payload=body,
+                        idempotency_key=str(body.get("idempotency_key") or "").strip() or None,
+                        timeout_s=int(body.get("timeout_s") or 300),
+                    )
+                    self._send_json(202, record)
                 else:
                     self._send_json(404, {"error": "not found"})
             except HttpError as exc:

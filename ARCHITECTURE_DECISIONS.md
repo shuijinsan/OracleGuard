@@ -97,6 +97,8 @@ START
 
 **理由**：当前瓶颈是长验收同步阻塞和状态恢复，不是分布式吞吐；过早引入消息中间件会增加部署和面试讲解复杂度，但不能把本地线程误称为分布式队列。
 
+**落地记录（2026-12-26，A008 slice 1）**：新增 `oracle_guard/agent/jobs.py`，`JobStore` 把记录持久化为 `agent_runs/_jobs/job_*.json`，`JobRunner` 用单进程 `ThreadPoolExecutor` 执行长任务，支持幂等键复用、协作取消（运行中只置 `cancel_requested`，不杀 Core 子进程）、失败记录与 `recover()`——进程重启后把残留 `QUEUED/RUNNING` 记录标为 `INTERRUPTED`，URL 为 `POST/GET /api/jobs`。仍不是分布式队列：无多机 Worker、无任务重投递、无进程内抢占式中断。
+
 ## ADR-008：RAG 与长期记忆只接收有证据状态的知识
 
 **决策**：P1 知识片段记录来源、版本、知识类型、案例 ID 和证据状态。长期记忆优先写入 Core 复验通过、授权修复完成或测试明确复现的经验；模型假设、未验证建议和失败猜测单独保存，不参与“已验证经验”召回加权。

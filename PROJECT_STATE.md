@@ -1,7 +1,7 @@
 # OracleGuard Agent · 项目状态
 
-> 最后更新：2026-12-26 Web 授权修复接入 LangGraph 运行时与 SQLite checkpoint（1.14）
-> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、基础轨迹面板、授权图节点到既有修复/复验服务的桥接，以及 Web 授权修复入口切换到图运行时（含 SQLite checkpoint 与 checkpoint 级并发保护）；全量 144 项测试通过、HTTP+真实 Core 端到端 10/10 通过；真实模型动态补丁、RAG/记忆、异步 Job、浏览器轨迹验收待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
+> 最后更新：2026-12-26 Web 授权修复接入 LangGraph 运行时 + 单机异步 Job（1.14/1.15）
+> 当前阶段：**本地可演示 RC + UX 专项已完成；Agent 正规工程化 P0 已完成统一工具层/Trace、LangGraph 状态路由、结构化补丁门禁、确定性 Reviewer、只读 MCP Server、离线 Eval、基础轨迹面板、授权图节点到既有修复/复验服务的桥接、Web 授权修复走图运行时（SQLite checkpoint + 哈希不一致拒绝）、单机异步 Job（幂等/协作取消/重启恢复）；全量 152 项测试通过、HTTP+真实 Core 端到端 10/10 与 Job 冒烟 9/9 通过；RAG/长期记忆、SSE 与完整 Eval 工作台、真实模型动态补丁待继续；`agent-mvp` 已推送，未创建 Release/公网部署**
 > 分支：`agent-mvp`
 > 工作仓库：`projects/PRJ-01_OracleGuard/OracleGuard-github-audit`
 
@@ -103,6 +103,16 @@
 - 新增 `tests/test_web_repair_graph.py` 3 项（门禁拒绝零调用零目录、图运行时成功并落 trace/events/checkpoint、pending 哈希不同被拒），改写 `tests/test_agent_web.py::test_repair_endpoint_returns_verified_result` 为真实 `task.json`+Manifest+T1+候选文件的 HTTP 断言；全量 `pytest -q tests` 144 项通过。
 - 新增 `e2e/web_repair_graph_smoke.py`：HTTP 真实端到端（诊断 + 授权修复各跑一次真实 Core），10/10 检查通过，任务 `og_20261226T080619Z` 记录 `final_status=REPAIR_VERIFIED`、5 条图 span、8 条图事件、`repairs/round_1/patch_review.json`（`deterministic-policy-v1` approved）、`graph_checkpoints.sqlite`。同一轮脚本复验 `fixtures/repairs/S01_M012_repaired_candidate.py` 仍通过门禁（`gate_ok=True`、`review_approved=True`）。
 - 未完成边界：`diagnose` 主流程仍是既有线性状态机（只有授权修复走图）；RAG/长期记忆、异步 Job/SSE、真实 LLM 动态补丁与批量模型 Eval 未实现，离线 fake/回放仍是默认证据层。
+
+## 1.15 单机异步 Job 与重启恢复（2026-12-26，A008 slice 1）
+
+- 新增 `oracle_guard/agent/jobs.py`：`JobStore` 把任务记录持久化到 `agent_runs/_jobs/job_*.json`（原子替换写入），`JobRunner` 用单进程 `ThreadPoolExecutor` 执行长任务；记录含 `kind/payload/status/task_id/error/note/cancel_requested/attempts/created_at/started_at/finished_at/timeout_s/idempotency_key`。
+- 幂等键：同一 `idempotency_key` 在 `QUEUED/RUNNING/SUCCEEDED` 状态下直接复用已存在记录（返回 `reused=True`），不会重复启动 Core。
+- 取消语义分层：`QUEUED` 取消直接 `CANCELLED` 且 worker 永不执行；`RUNNING` 只置 `cancel_requested` 并注明“不中断运行中的 Core 子进程”，不声称抢占式中断。
+- 重启恢复：`recover()` 在 runner 创建时扫描残留 `QUEUED/RUNNING` 记录（且本进程无存活 future），标为 `INTERRUPTED` 并提示可重跑或从任务 checkpoint 续跑；不做静默重试。
+- Web 新增 `POST /api/jobs`（202，要求 `manifest`）、`GET /api/jobs`、`GET /api/jobs/<job_id>`（不存在返回 404）；同步 `/api/diagnose` 保留，前端无需改动即可继续用旧路径。
+- 验证：新增 `tests/test_agent_jobs.py` 8 项（成功落 task_id、幂等复用、失败记录、启动前取消、运行中协作取消、重启 `INTERRUPTED`、API 列表/校验/404、HTTP 后台诊断），全量 `pytest -q tests` 152 项通过；`e2e/job_smoke.py` 真实 HTTP+真实 Core 9/9 通过（任务 `og_20261226T081411Z`，`REGRESSION`，同幂等键二次提交 `reused=True` 且仅 1 条记录）。
+- 未完成边界：无自动续跑（`INTERRUPTED` 只作记录与提示）、无超时强制中断（`timeout_s` 记录在案，Core 超时仍由 worker 预算控制）、无多机 Worker/重投递；RAG 与长期记忆未开始。
 
 ## 2. 已验证基线与 M1 结果
 
